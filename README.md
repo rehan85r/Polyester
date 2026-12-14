@@ -15,7 +15,7 @@
 
 ## Overview
 
-Polyester MCP is a small [Model Context Protocol](https://modelcontextprotocol.io) server. It lets an MCP client such as Claude check balances and claim the daily testnet reward, and nothing else.
+Polyester MCP is a small [Model Context Protocol](https://modelcontextprotocol.io) server. It lets an MCP client such as Claude check balances, claim the daily testnet reward and run confirmed spot swaps, and nothing else.
 
 | | |
 |---|---|
@@ -39,8 +39,11 @@ flowchart LR
 | `polyester_get_balances` | Read | Returns every supported token balance for the authenticated account, including zero balances. |
 | `polyester_daily_claim_status` | Read | Shows today's reward, claim state, reset time and reward assets. |
 | `polyester_claim_daily_reward` | Write | Claims today's reward. Requires the exact confirmation string `CLAIM_DAILY_REWARD`. |
+| `polyester_swap_quote` | Read | Quotes a direct spot swap. A quote does not reserve funds or trade. |
+| `polyester_execute_swap` | Write | Executes a swap. Requires the exact confirmation string `CONFIRM_SWAP`, a quote expiry, a minimum output and an idempotency key. |
+| `polyester_get_swap` | Read | Looks up a swap by swap ID or idempotency key. |
 
-No swap, trading, transfer or withdrawal tools are exposed.
+No transfer or withdrawal tools are exposed.
 
 ## Quick start
 
@@ -102,12 +105,13 @@ Give the API key only what these tools need:
 | Balances | Read | `polyester_get_balances` |
 | Daily Reward Status | Read | `polyester_daily_claim_status` |
 | Claim Daily Reward | Write | `polyester_claim_daily_reward` |
+| Swap | Write | `polyester_swap_quote`, `polyester_execute_swap`, `polyester_get_swap` |
 
 ## Security
 
-**Minimal surface.** Only balance and daily-reward tools exist. There are no swap, transfer or withdrawal tools.
+**Minimal surface.** Only balance, daily-reward and swap tools exist. There are no transfer or withdrawal tools.
 
-**Explicit confirmation.** A claim is sent only when the exact `CLAIM_DAILY_REWARD` confirmation is supplied, and never automatically.
+**Explicit confirmation.** A claim is sent only with the exact `CLAIM_DAILY_REWARD` confirmation, and a swap only with the exact `CONFIRM_SWAP` confirmation, minimum output and idempotency key. Quotes and status lookups are read-only.
 
 **Secrets stay on the server.** API credentials are read only from environment variables and never returned in responses.
 
