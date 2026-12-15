@@ -50,20 +50,20 @@ function e18ToBig(value: E18Value | undefined): bigint {
   return (BigInt(value.hi ?? "0") << 64n) + BigInt(value.lo ?? "0");
 }
 
-function decToBig(value: string): bigint {
+export function decToBig(value: string): bigint {
   const [whole, fraction = ""] = value.split(".");
   return BigInt(whole || "0") * E18 + BigInt((fraction + "0".repeat(18)).slice(0, 18));
 }
 
 /** Floors an E18 amount to 6 decimals and returns the decimal string. */
-function floor6(units: bigint): string {
+export function floor6(units: bigint): string {
   const micro = units / 10n ** 12n;
   const whole = micro / 1_000_000n;
   const frac = (micro % 1_000_000n).toString().padStart(6, "0");
   return `${whole}.${frac}`;
 }
 
-function toNumber(units: bigint): number {
+export function toNumber(units: bigint): number {
   return Number(units / 10n ** 12n) / 1_000_000;
 }
 
@@ -82,7 +82,7 @@ export async function balanceOf(symbol: string): Promise<bigint> {
 type SwapResult = { swap?: { status?: string; isTerminal?: boolean; receivedAmountE18?: E18Value } };
 
 /** One swap: quote, execute immediately, wait for a terminal state. Returns the received amount (E18). */
-async function swapOnce(source: number, destination: number, amount: string, key: string): Promise<bigint> {
+export async function swapOnce(source: number, destination: number, amount: string, key: string): Promise<bigint> {
   const quote = await polyesterConnectRpc<{ quote: { minAmountOutE18: { hi: string; lo: string }; expiresAt: string } }>(
     "swap.v1.SwapService/QuoteSwap",
     { terms: { sourceAssetId: source, destinationAssetId: destination, amountE18: toE18(amount) }, maxSlippageBps: 100 }
@@ -158,4 +158,31 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
     }
   }
   return job;
+}
+
+const KNOWN_ASSETS: Record<string, number> = { USDT: 1, USDC: 2, BTC: 3, SOL: 4, BNB: 5, ETH: 6, BONK: 7 };
+
+/** Maps asset symbols to ids. Starts from the well-known ids and enriches them from the public spot config when its shape is recognisable. */
+export async function assetIds(): Promise<Record<string, number>> {
+  const ids = { ...KNOWN_ASSETS };
+  try {
+    const base = (process.env.POLYESTER_BASE_URL ?? "https://api.testnet.polyester.com").replace(/\/$/, "");
+    const response = await fetch(`${base}/v1/spot/config`);
+    if (!response.ok) return ids;
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!node || typeof node !== "object") return;
+      const row = node as Record<string, unknown>;
+      const id = Number(row.ledgerId ?? row.assetId);
+      const symbol = row.symbol ?? row.assetCode ?? row.code;
+      if (Number.isInteger(id) && id > 0 && typeof symbol === "string" && /^[A-Za-z0-9]{2,10}$/.test(symbol)) {
+        ids[symbol.toUpperCase()] ??= id;
+      }
+      Object.values(row).forEach(walk);
+    };
+    walk(await response.json());
+  } catch {
+    // Fall back to the well-known ids.
+  }
+  return ids;
 }

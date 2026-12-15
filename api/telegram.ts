@@ -2,7 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
-import { loadJob, runChunk, saveJob, type Job } from "../src/trader.js";
+import { assetIds, decToBig, floor6, loadJob, runChunk, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
+import { parseIntent } from "../src/nl.js";
 
 type VercelRequest = IncomingMessage & { body?: unknown };
 type TelegramUpdate = { message?: { text?: string; chat?: { id?: number } } };
@@ -49,7 +50,35 @@ function statusText(job: Job | null): string {
   return `${job.active ? "🟢 Chal raha hai" : "🔴 Ruka hua"}\nVolume: ${job.doneVolume.toFixed(0)} / ${job.targetVolume}\nSwaps: ${job.legs}\nUSDT floor: ${job.minUsdt}${job.note ? `\nNote: ${job.note}` : ""}`;
 }
 
+async function runSwap(amount: number | "all", from: string, to: string): Promise<void> {
+  const job = await loadJob();
+  if (job?.active) return send("Volume job chal rahi hai. Pehle /stop karo, phir swap karo.");
+  const ids = await assetIds();
+  if (from === to || !ids[from] || !ids[to]) return send(`Asset samajh nahi aaya: ${from} → ${to}`);
+  const rows = await getPolyesterBalances();
+  const available = decToBig(rows.find((row) => row.symbol === from)?.available ?? "0");
+  const units = amount === "all" ? (available * 9999n) / 10000n : decToBig(String(amount));
+  if (units <= 0n || units > available) {
+    return send(`${from} balance kam hai: ${toNumber(available)} available`);
+  }
+  const text = floor6(units);
+  await send(`🔄 Swap: ${text} ${from} → ${to} ...`);
+  const received = await swapOnce(ids[from], ids[to], text, `tg-nl-${Date.now()}`);
+  await send(`✅ Ho gaya: ${text} ${from} → ${toNumber(received)} ${to}`);
+}
+
 async function command(text: string, host: string): Promise<void> {
+  if (!text.trim().startsWith("/")) {
+    const ids = await assetIds();
+    const intent = parseIntent(text, Object.keys(ids));
+    if (intent.kind === "swap") return runSwap(intent.amount, intent.from, intent.to);
+    if (intent.kind === "volume") return command(`/volume ${intent.target}`, host);
+    if (intent.kind === "stop") return command("/stop", host);
+    if (intent.kind === "status") return command("/status", host);
+    if (intent.kind === "balance") return command("/balance", host);
+    if (intent.kind === "claim") return command("/claim", host);
+    return send("Samajh nahi aaya. Aise likho:\n• swap 1k USDT to BTC\n• 500 usdt ko sol me swap karo\n• volume 1M\n• stop / status / balance / claim");
+  }
   const [raw, ...args] = text.trim().split(/\s+/);
   const name = raw.split("@")[0].toLowerCase();
   if (name === "/volume") {
