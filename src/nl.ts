@@ -1,0 +1,48 @@
+/** Rule-based parser for plain English / Roman Urdu trading messages. No external AI service is used. */
+export type Intent =
+  | { kind: "swap"; amount: number | "all"; from: string; to: string }
+  | { kind: "volume"; target: number }
+  | { kind: "stop" }
+  | { kind: "status" }
+  | { kind: "balance" }
+  | { kind: "claim" }
+  | { kind: "unknown" };
+
+export function parseAmount(text: string): number | null {
+  const match = text.match(/(\d+(?:[.,]\d+)?)\s*(k|m|mil|million|lakh|lac|thousand|hazar|hazaar)?\b/i);
+  if (!match) return null;
+  const base = Number(match[1].replace(",", "."));
+  const unit = (match[2] ?? "").toLowerCase();
+  const factor = ["k", "thousand", "hazar", "hazaar"].includes(unit) ? 1e3
+    : ["m", "mil", "million"].includes(unit) ? 1e6
+    : ["lakh", "lac"].includes(unit) ? 1e5 : 1;
+  const value = base * factor;
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+export function parseIntent(raw: string, symbols: string[]): Intent {
+  const text = raw.trim().toLowerCase();
+  if (/^(stop|ruk|ruko|band|cancel)\b|\b(stop karo|band karo|ruk jao)\b/.test(text)) return { kind: "stop" };
+  if (/\b(claim)\b/.test(text)) return { kind: "claim" };
+  if (/\b(status|progress|kitna hua|kahan tak)\b/.test(text)) return { kind: "status" };
+  if (/\b(balance|balances|kitne paise|kitna hai)\b/.test(text)) return { kind: "balance" };
+
+  if (/\b(volume|vol)\b/.test(text)) {
+    const target = parseAmount(text.replace(/.*\b(volume|vol)\b/, ""));
+    if (target) return { kind: "volume", target };
+  }
+
+  const wanted = new Set(symbols.map((symbol) => symbol.toLowerCase()));
+  const found: string[] = [];
+  for (const token of text.split(/[^a-z0-9]+/)) {
+    if (wanted.has(token) && !found.includes(token)) found.push(token);
+  }
+  const isSwap = /\b(swap|convert|exchange|change)\b/.test(text) || /\b(to|ko|se|into)\b/.test(text);
+  if (isSwap && found.length >= 2) {
+    const all = /\b(all|sab|saara|sara|max|everything)\b/.test(text);
+    const withoutSymbols = text.replace(/\b[a-z]{2,6}\b/g, (word) => (wanted.has(word) ? " " : word));
+    const amount = all ? "all" : parseAmount(withoutSymbols);
+    if (amount) return { kind: "swap", amount, from: found[0].toUpperCase(), to: found[1].toUpperCase() };
+  }
+  return { kind: "unknown" };
+}
