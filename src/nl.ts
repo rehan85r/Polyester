@@ -6,6 +6,7 @@ export type Intent =
   | { kind: "status" }
   | { kind: "balance" }
   | { kind: "claim" }
+  | { kind: "chat"; reply: string }
   | { kind: "unknown" };
 
 export function parseAmount(text: string): number | null {
@@ -37,7 +38,7 @@ export function parseIntent(raw: string, symbols: string[]): Intent {
   for (const token of text.split(/[^a-z0-9]+/)) {
     if (wanted.has(token) && !found.includes(token)) found.push(token);
   }
-  const isSwap = /\b(swap|convert|exchange|change)\b/.test(text) || /\b(to|ko|se|into)\b/.test(text);
+  const isSwap = /\b(swap|convert|exchange)\b/.test(text);
   if (isSwap && found.length >= 2) {
     const all = /\b(all|sab|saara|sara|max|everything)\b/.test(text);
     const withoutSymbols = text.replace(/\b[a-z]{2,6}\b/g, (word) => (wanted.has(word) ? " " : word));

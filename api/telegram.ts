@@ -108,6 +108,7 @@ async function command(text: string, host: string): Promise<void> {
     } catch (error) {
       await send(`⚠️ AI error: ${error instanceof Error ? error.message : error}`);
     }
+    if (ai && ai.kind === "chat") return send(ai.reply);
     if (ai && ai.kind !== "unknown") {
       if (ai.kind === "swap" || ai.kind === "volume") {
         const id = Math.random().toString(36).slice(2, 10);
