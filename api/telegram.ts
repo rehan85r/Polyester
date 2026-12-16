@@ -47,7 +47,7 @@ async function balanceText(): Promise<string> {
 
 function statusText(job: Job | null): string {
   if (!job) return "Koi job nahi chali.";
-  return `${job.active ? "🟢 Chal raha hai" : "🔴 Ruka hua"}\nVolume: ${job.doneVolume.toFixed(0)} / ${job.targetVolume}\nSwaps: ${job.legs}\nUSDT floor: ${job.minUsdt}${job.note ? `\nNote: ${job.note}` : ""}`;
+  return `${job.active ? "🟢 Chal raha hai" : "🔴 Ruka hua"}\nVolume: ${job.doneVolume.toFixed(0)} / ${job.targetVolume}\nSwaps: ${job.legs}\nUSDT floor: ${job.minUsdt}\nPairs: ${job.mode === "sol" ? "SOL/USDT" : "all"}${job.holding ? `\nHolding: ${job.holding.amount} ${job.holding.symbol}` : ""}${job.note ? `\nNote: ${job.note}` : ""}`;
 }
 
 async function runSwap(amount: number | "all", from: string, to: string): Promise<void> {
@@ -72,7 +72,7 @@ async function command(text: string, host: string): Promise<void> {
   if (!text.trim().startsWith("/")) {
     const intent = parseIntent(text, Object.keys(await assetMeta()));
     if (intent.kind === "swap") return runSwap(intent.amount, intent.from, intent.to);
-    if (intent.kind === "volume") return command(`/volume ${intent.target}`, host);
+    if (intent.kind === "volume") return command(`/volume ${intent.target}${/\bsol\b/i.test(text) ? " 100 sol" : ""}`, host);
     if (intent.kind === "stop") return command("/stop", host);
     if (intent.kind === "status") return command("/status", host);
     if (intent.kind === "balance") return command("/balance", host);
@@ -83,12 +83,13 @@ async function command(text: string, host: string): Promise<void> {
   const name = raw.split("@")[0].toLowerCase();
   if (name === "/volume") {
     const target = Number(args[0]);
-    const minUsdt = args[1] ? Number(args[1]) : 100;
+    const mode = args.some((arg) => arg.toLowerCase() === "sol") ? "sol" : "all";
+    const minUsdt = args[1] && !Number.isNaN(Number(args[1])) ? Number(args[1]) : 100;
     if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(minUsdt) || minUsdt < 0) {
       return send("Use: /volume 3000000 [min_usdt_floor]");
     }
-    await saveJob({ active: true, targetVolume: target, doneVolume: 0, legs: 0, minUsdt, startedAt: new Date().toISOString() });
-    await send(`▶️ Start: ${target} volume ka target, USDT floor ${minUsdt}`);
+    await saveJob({ active: true, targetVolume: target, doneVolume: 0, legs: 0, minUsdt, mode, startedAt: new Date().toISOString() });
+    await send(`▶️ Start: ${target} volume ka target, ${mode === "sol" ? "sirf SOL/USDT" : "saare USDT pairs"}, USDT floor ${minUsdt}`);
     return work(host);
   }
   if (name === "/stop") {
