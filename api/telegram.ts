@@ -81,6 +81,7 @@ async function execute(intent: Intent, host: string): Promise<void> {
   if (intent.kind === "status") return command("/status", host);
   if (intent.kind === "balance") return command("/balance", host);
   if (intent.kind === "claim") return command("/claim", host);
+  if (intent.kind === "vip") return command("/vip", host);
 }
 
 async function answerCallback(id: string | undefined, text: string): Promise<void> {
@@ -102,6 +103,7 @@ async function command(text: string, host: string): Promise<void> {
     if (intent.kind === "status") return command("/status", host);
     if (intent.kind === "balance") return command("/balance", host);
     if (intent.kind === "claim") return command("/claim", host);
+    if (intent.kind === "vip") return command("/vip", host);
     let ai: Intent | null = null;
     try {
       ai = await aiParse(text, Object.keys(await assetMeta()));
@@ -145,11 +147,20 @@ async function command(text: string, host: string): Promise<void> {
   }
   if (name === "/status") return send(`${statusText(await loadJob())}\n\nBot ka total volume (sab jobs): ${(await totalVolume()).toFixed(0)}`);
   if (name === "/balance") return send(await balanceText());
+  if (name === "/vip") {
+    try {
+      const r = await polyesterConnectRpc<Record<string, unknown>>("vip.v1.VIPService/GetVIPStatus", {});
+      const pick = (k: string) => (r[k] === undefined ? "-" : typeof r[k] === "object" ? JSON.stringify(r[k]) : String(r[k]));
+      return send(`📊 Polyester account\nVIP tier: ${pick("tier")}\n30d settled volume (USD): ${pick("settledVolume30dUsd")}\nVolume status: ${pick("settledVolume30dStatus")}\nAvg portfolio 30d: ${pick("averageAop30dUsd")}\nNext tier: ${pick("nextTierThresholds")}\n\nRaw: ${JSON.stringify(r).slice(0, 700)}`);
+    } catch (error) {
+      return send(`⚠️ VIP status error: ${error instanceof Error ? error.message : error}`);
+    }
+  }
   if (name === "/claim") {
     const result = await polyesterConnectRpc("claims.v1.ClaimsService/ClaimDailyReward", {});
     return send(`Claim: ${JSON.stringify(result).slice(0, 500)}`);
   }
-  return send("Commands:\n/volume <target> [usdt_floor]\n/stop\n/status\n/balance\n/claim");
+  return send("Commands:\n/volume <target> [usdt_floor]\n/stop\n/status\n/balance\n/claim\n/vip");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
