@@ -31,7 +31,7 @@ function kvConfig(): { url: string; token: string } {
   return { url: url.replace(/\/$/, ""), token };
 }
 
-async function kv(command: string[]): Promise<unknown> {
+export async function kv(command: string[]): Promise<unknown> {
   const { url, token } = kvConfig();
   const response = await fetch(url, {
     method: "POST",
