@@ -14,6 +14,12 @@ export type Job = {
   minUsdt: number;
   startedAt: string;
   note?: string;
+  /** "all" rotates through every USDT market, "sol" trades SOL/USDT only. */
+  mode?: "all" | "sol";
+  /** The token currently held from the last buy leg, and how much of it was bought. */
+  holding?: { symbol: string; amount: string };
+  cursor?: number;
+  skip?: string[];
 };
 
 type E18Value = { hi?: string; lo?: string };
@@ -82,11 +88,16 @@ export async function balanceOf(symbol: string): Promise<bigint> {
 type SwapResult = { swap?: { status?: string; isTerminal?: boolean; receivedAmountE18?: E18Value } };
 
 /** One swap: quote, execute immediately, wait for a terminal state. Returns the received amount (E18). */
-export async function swapOnce(source: number, destination: number, amount: string, key: string): Promise<bigint> {
-  const quote = await polyesterConnectRpc<{ quote: { minAmountOutE18: { hi: string; lo: string }; expiresAt: string } }>(
+export class ImpactTooHigh extends Error {}
+
+export async function swapOnce(source: number, destination: number, amount: string, key: string, maxImpactBps?: number): Promise<bigint> {
+  const quote = await polyesterConnectRpc<{ quote: { minAmountOutE18: { hi: string; lo: string }; expiresAt: string; priceImpactBps?: number } }>(
     "swap.v1.SwapService/QuoteSwap",
     { terms: { sourceAssetId: source, destinationAssetId: destination, amountE18: toE18(amount) }, maxSlippageBps: 100 }
   );
+  if (maxImpactBps !== undefined && (quote.quote.priceImpactBps ?? 0) > maxImpactBps) {
+    throw new ImpactTooHigh(`price impact ${quote.quote.priceImpactBps} bps`);
+  }
   await polyesterConnectRpc("swap.v1.SwapService/CreateSwap", {
     idempotencyKey: key,
     terms: { sourceAssetId: source, destinationAssetId: destination, amountE18: toE18(amount) },
@@ -104,15 +115,38 @@ export async function swapOnce(source: number, destination: number, amount: stri
   throw new Error(`Swap ${key} did not reach a terminal state in time`);
 }
 
+const MARKET_ORDER = ["SOL", "BTC", "ETH", "BNB", "XRP", "HYPE", "LTC", "AVAX", "TRX", "DOGE", "ZEC", "XAUT", "WLD", "POL", "ARB", "BCH", "ETC", "BONK", "SHIB"];
+
+/** Base assets that have an ENABLED market against USDT, in a stable rotation order. */
+async function usdtMarkets(meta: Record<string, AssetMeta>): Promise<string[]> {
+  let enabled: string[] = MARKET_ORDER;
+  try {
+    const base = (process.env.POLYESTER_BASE_URL ?? "https://api.testnet.polyester.com").replace(/\/$/, "");
+    const response = await fetch(`${base}/v1/spot/config`);
+    if (response.ok) {
+      const config = (await response.json()) as { pairs?: Array<{ baseAsset?: string; quoteAsset?: string; status?: string }> };
+      const live = new Set((config.pairs ?? []).filter((pair) => pair.quoteAsset === "USDT" && pair.status === "ENABLED").map((pair) => pair.baseAsset));
+      enabled = MARKET_ORDER.filter((symbol) => live.has(symbol));
+    }
+  } catch {
+    // Use the built-in order.
+  }
+  return enabled.filter((symbol) => meta[symbol]);
+}
+
+const MAX_BUY_IMPACT_BPS = 30;
+
 /** Runs legs until the deadline, the target is reached, the job is stopped, or something goes wrong. */
 export async function runChunk(deadlineMs: number, notify: (text: string) => Promise<void>): Promise<Job | null> {
   let job = await loadJob();
+  const meta = await assetMeta();
+  const markets = await usdtMarkets(meta);
   while (job?.active && Date.now() < deadlineMs) {
     const current = await loadJob();
     if (!current?.active) return current;
     job = current;
 
-    if (job.doneVolume >= job.targetVolume) {
+    if (job.doneVolume >= job.targetVolume && !job.holding) {
       job.active = false;
       job.note = "target reached";
       await saveJob(job);
@@ -121,30 +155,58 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
     }
 
     try {
-      const solBalance = await balanceOf("SOL");
-      const usdtBalance = await balanceOf("USDT");
       const key = `tg-${Date.now()}-${job.legs}`;
-      if (solBalance >= 2n * E18) {
-        const amount = floor6((solBalance * 9999n) / 10000n);
-        const received = await swapOnce(SOL, USDT, amount, `${key}-s`);
+      const usdtMeta = meta.USDT;
+      if (job.holding) {
+        // Sell leg: sell exactly what the previous buy leg bought (never other holdings of the same token).
+        const symbol = job.holding.symbol;
+        const tokenMeta = meta[symbol];
+        const balance = await balanceOf(symbol);
+        const bought = decToBig(job.holding.amount);
+        const units = bought < balance ? bought : balance;
+        const amount = floorToScale((units * 9999n) / 10000n, tokenMeta.scale);
+        if (decToBig(amount) <= 0n) throw new Error(`Nothing to sell for ${symbol}`);
+        const received = await swapOnce(tokenMeta.id, usdtMeta.id, amount, `${key}-s`);
         job.doneVolume += toNumber(received);
-        const after = toNumber(usdtBalance + received);
-        if (after < job.minUsdt) {
+        job.holding = undefined;
+        job.legs += 1;
+        const usdtAfter = toNumber(await balanceOf("USDT"));
+        if (usdtAfter < job.minUsdt) {
           job.active = false;
           job.note = "balance floor reached";
-          job.legs += 1;
           await saveJob(job);
-          await notify(`⛔ Rukk gaya: USDT ${after.toFixed(2)} (floor ${job.minUsdt}). Volume ${job.doneVolume.toFixed(0)}`);
+          await notify(`⛔ Rukk gaya: USDT ${usdtAfter.toFixed(2)} (floor ${job.minUsdt}). Volume ${job.doneVolume.toFixed(0)}`);
           return job;
         }
-      } else if (usdtBalance >= 50n * E18) {
-        const amount = floor6((usdtBalance * 9999n) / 10000n);
-        await swapOnce(USDT, SOL, amount, `${key}-b`);
-        job.doneVolume += toNumber(usdtBalance);
       } else {
-        throw new Error("Not enough USDT or SOL to trade");
+        // Buy leg: spend (almost) all USDT on the next market in the rotation.
+        const usdtBalance = await balanceOf("USDT");
+        if (usdtBalance < 50n * E18) throw new Error("Not enough USDT to trade");
+        const spend = floorToScale((usdtBalance * 9999n) / 10000n, usdtMeta.scale);
+        const pool = job.mode === "sol" ? ["SOL"] : markets.filter((symbol) => !(job!.skip ?? []).includes(symbol));
+        if (pool.length === 0) throw new Error("No market with acceptable price impact");
+        const symbol = pool[(job.cursor ?? 0) % pool.length];
+        const tokenMeta = meta[symbol];
+        const before = await balanceOf(symbol);
+        try {
+          await swapOnce(usdtMeta.id, tokenMeta.id, spend, `${key}-b`, job.mode === "sol" ? undefined : MAX_BUY_IMPACT_BPS);
+        } catch (error) {
+          if (error instanceof ImpactTooHigh) {
+            job.skip = [...(job.skip ?? []), symbol];
+            await saveJob(job);
+            await notify(`⏭ ${symbol} skip (${error.message})`);
+            continue;
+          }
+          throw error;
+        }
+        const after = await balanceOf(symbol);
+        const gained = after - before;
+        if (gained <= 0n) throw new Error(`Buy of ${symbol} did not increase the balance`);
+        job.holding = { symbol, amount: floorToScale(gained, tokenMeta.scale) };
+        job.cursor = (job.cursor ?? 0) + 1;
+        job.doneVolume += toNumber(decToBig(spend));
+        job.legs += 1;
       }
-      job.legs += 1;
       await saveJob(job);
       if (job.legs % 20 === 0) {
         await notify(`📈 ${job.legs} swaps, volume ${job.doneVolume.toFixed(0)} / ${job.targetVolume}`);
@@ -153,7 +215,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
       job.active = false;
       job.note = error instanceof Error ? error.message : "unknown error";
       await saveJob(job);
-      await notify(`⚠️ Error, bot ruk gaya: ${job.note}\nVolume ${job.doneVolume.toFixed(0)} (${job.legs} swaps)`);
+      await notify(`⚠️ Error, bot ruk gaya: ${job.note}\nVolume ${job.doneVolume.toFixed(0)} (${job.legs} swaps)${job.holding ? `\nHolding: ${job.holding.amount} ${job.holding.symbol}` : ""}`);
       return job;
     }
   }
