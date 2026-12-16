@@ -160,29 +160,42 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
   return job;
 }
 
-const KNOWN_ASSETS: Record<string, number> = { USDT: 1, USDC: 2, BTC: 3, SOL: 4, BNB: 5, ETH: 6, BONK: 7 };
+export type AssetMeta = { id: number; scale: number };
 
-/** Maps asset symbols to ids. Starts from the well-known ids and enriches them from the public spot config when its shape is recognisable. */
-export async function assetIds(): Promise<Record<string, number>> {
-  const ids = { ...KNOWN_ASSETS };
+// Fallback from the public spot config (assets[].asset / ledgerId / quantityScale), used if the live config cannot be read.
+const FALLBACK_ASSETS: Record<string, AssetMeta> = {
+  USDT: { id: 1, scale: 6 }, USDC: { id: 2, scale: 6 }, BTC: { id: 3, scale: 8 }, SOL: { id: 4, scale: 6 },
+  BNB: { id: 5, scale: 6 }, ETH: { id: 6, scale: 6 }, BONK: { id: 7, scale: 0 }, XRP: { id: 17, scale: 6 },
+  LTC: { id: 18, scale: 8 }, DOGE: { id: 19, scale: 8 }, BCH: { id: 20, scale: 8 }, AVAX: { id: 22, scale: 6 },
+  HYPE: { id: 23, scale: 6 }, POL: { id: 24, scale: 6 }, TRX: { id: 25, scale: 6 }, ETC: { id: 26, scale: 8 },
+  XAUT: { id: 40, scale: 6 }, SHIB: { id: 41, scale: 0 }, ARB: { id: 42, scale: 6 }, ZEC: { id: 43, scale: 8 },
+  WLD: { id: 44, scale: 6 }
+};
+
+/** Symbol -> {id, scale} for tradable (non-testnet) assets, read live from the public spot config with a built-in fallback. */
+export async function assetMeta(): Promise<Record<string, AssetMeta>> {
+  const meta = { ...FALLBACK_ASSETS };
   try {
     const base = (process.env.POLYESTER_BASE_URL ?? "https://api.testnet.polyester.com").replace(/\/$/, "");
     const response = await fetch(`${base}/v1/spot/config`);
-    if (!response.ok) return ids;
-    const walk = (node: unknown): void => {
-      if (Array.isArray(node)) return node.forEach(walk);
-      if (!node || typeof node !== "object") return;
-      const row = node as Record<string, unknown>;
-      const id = Number(row.ledgerId ?? row.assetId);
-      const symbol = row.symbol ?? row.assetCode ?? row.code;
-      if (Number.isInteger(id) && id > 0 && typeof symbol === "string" && /^[A-Za-z0-9]{2,10}$/.test(symbol)) {
-        ids[symbol.toUpperCase()] ??= id;
+    if (!response.ok) return meta;
+    const config = (await response.json()) as { assets?: Array<{ asset?: string; ledgerId?: number; quantityScale?: number; includedInEquity?: boolean }> };
+    for (const row of config.assets ?? []) {
+      if (typeof row.asset === "string" && Number.isInteger(row.ledgerId) && row.includedInEquity !== false) {
+        meta[row.asset.toUpperCase()] = { id: row.ledgerId as number, scale: row.quantityScale ?? 6 };
       }
-      Object.values(row).forEach(walk);
-    };
-    walk(await response.json());
+    }
   } catch {
-    // Fall back to the well-known ids.
+    // Use the fallback.
   }
-  return ids;
+  return meta;
+}
+
+/** Floors an E18 amount to `scale` decimals and returns the decimal string. */
+export function floorToScale(units: bigint, scale: number): string {
+  const step = 10n ** BigInt(18 - scale);
+  const scaled = units / step;
+  if (scale === 0) return scaled.toString();
+  const unit = 10n ** BigInt(scale);
+  return `${scaled / unit}.${(scaled % unit).toString().padStart(scale, "0")}`;
 }

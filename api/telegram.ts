@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
-import { assetIds, decToBig, floor6, loadJob, runChunk, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
+import { assetMeta, decToBig, floorToScale, loadJob, runChunk, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
 import { parseIntent } from "../src/nl.js";
 
 type VercelRequest = IncomingMessage & { body?: unknown };
@@ -53,24 +53,24 @@ function statusText(job: Job | null): string {
 async function runSwap(amount: number | "all", from: string, to: string): Promise<void> {
   const job = await loadJob();
   if (job?.active) return send("Volume job chal rahi hai. Pehle /stop karo, phir swap karo.");
-  const ids = await assetIds();
-  if (from === to || !ids[from] || !ids[to]) return send(`Asset samajh nahi aaya: ${from} → ${to}`);
+  const meta = await assetMeta();
+  if (from === to || !meta[from] || !meta[to]) return send(`Asset samajh nahi aaya: ${from} → ${to}`);
   const rows = await getPolyesterBalances();
   const available = decToBig(rows.find((row) => row.symbol === from)?.available ?? "0");
   const units = amount === "all" ? (available * 9999n) / 10000n : decToBig(String(amount));
   if (units <= 0n || units > available) {
     return send(`${from} balance kam hai: ${toNumber(available)} available`);
   }
-  const text = floor6(units);
+  const text = floorToScale(units, meta[from].scale);
+  if (decToBig(text) <= 0n) return send(`Amount bohot chhota hai ${from} ke liye.`);
   await send(`🔄 Swap: ${text} ${from} → ${to} ...`);
-  const received = await swapOnce(ids[from], ids[to], text, `tg-nl-${Date.now()}`);
+  const received = await swapOnce(meta[from].id, meta[to].id, text, `tg-nl-${Date.now()}`);
   await send(`✅ Ho gaya: ${text} ${from} → ${toNumber(received)} ${to}`);
 }
 
 async function command(text: string, host: string): Promise<void> {
   if (!text.trim().startsWith("/")) {
-    const ids = await assetIds();
-    const intent = parseIntent(text, Object.keys(ids));
+    const intent = parseIntent(text, Object.keys(await assetMeta()));
     if (intent.kind === "swap") return runSwap(intent.amount, intent.from, intent.to);
     if (intent.kind === "volume") return command(`/volume ${intent.target}`, host);
     if (intent.kind === "stop") return command("/stop", host);
