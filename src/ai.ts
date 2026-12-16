@@ -1,38 +1,74 @@
 import type { Intent } from "./nl.js";
 import { kv } from "./trader.js";
 
-/** Optional AI fallback (OpenRouter). It only turns a chat message into a structured intent; trades still need a button confirmation. */
+type Turn = { role: "user" | "assistant"; content: string };
+const HISTORY_KEY = "polyester:chat:history";
+
+async function loadHistory(): Promise<Turn[]> {
+  try {
+    const raw = await kv(["GET", HISTORY_KEY]);
+    return typeof raw === "string" ? (JSON.parse(raw) as Turn[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function saveHistory(history: Turn[]): Promise<void> {
+  try {
+    await kv(["SET", HISTORY_KEY, JSON.stringify(history.slice(-10)), "EX", "86400"]);
+  } catch {
+    // History is a convenience only.
+  }
+}
+
+/** AI fallback (OpenRouter). Replies conversationally, or turns a trading request into a structured intent; trades still need a button confirmation. */
 export async function aiParse(text: string, symbols: string[]): Promise<Intent | null> {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) return null;
   const model = process.env.OPENROUTER_MODEL ?? "google/gemini-2.5-flash-lite";
   const system = [
-    "You convert one trading chat message (English or Roman Urdu) into a single JSON object. Output JSON only, no prose.",
-    'Shapes: {"kind":"swap","amount":<positive number or "all">,"from":"SYMBOL","to":"SYMBOL"} | {"kind":"volume","target":<positive number>,"solOnly":<boolean>} | {"kind":"stop"} | {"kind":"status"} | {"kind":"balance"} | {"kind":"claim"} | {"kind":"unknown"}.',
+    "You are the assistant inside a private Telegram bot that controls the user's Polyester TESTNET trading account (play money). Chat naturally like a helpful, friendly assistant (like ChatGPT, Gemini or Claude): answer any question, explain things, help with ideas, and keep replies short and clear.",
+    "Reply in the same language and style the user writes in (English, or Roman Urdu/Hinglish if they write that way). Do not use heavy formatting.",
+    "You must output ONE JSON object only, no text outside it.",
+    'For normal conversation or questions: {"kind":"chat","reply":"<your answer>"}.',
+    'For a trading request use one of: {"kind":"swap","amount":<positive number or "all">,"from":"SYMBOL","to":"SYMBOL"} | {"kind":"volume","target":<positive number>,"solOnly":<boolean>} | {"kind":"stop"} | {"kind":"status"} | {"kind":"balance"} | {"kind":"claim"}.',
     `Allowed symbols: ${symbols.join(", ")}.`,
-    'Numbers: k=1000, m=1000000, lakh=100000. "sab", "all", "max" mean amount "all". "from" is the asset being sold/spent, "to" the asset being bought.',
-    '"volume" means generating trading volume of a target size. Use solOnly true only if the user says SOL only.',
-    'If the message is not clearly one of these, or is ambiguous, answer {"kind":"unknown"}. Never invent symbols or amounts.'
+    'Numbers: k=1000, m=1000000, lakh=100000. "sab", "all", "max" mean amount "all". "from" is the asset sold/spent, "to" the asset bought (e.g. "1k USDT ke BTC le lo" = swap 1000 USDT to BTC).',
+    '"volume" means running a trading-volume job of a target size. Use solOnly true only if the user says SOL only.',
+    "The bot asks the user to confirm swaps and volume jobs with buttons, so never claim a trade has already happened. You cannot see live balances or prices; for balances use the balance action; for prices or market views say you do not have live data.",
+    'If a trading request is unclear (missing amount or asset), ask a short clarifying question using {"kind":"chat","reply":"..."}.'
   ].join("\n");
+  const history = await loadHistory();
   const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model,
-      temperature: 0,
-      max_tokens: 150,
-      messages: [{ role: "system", content: system }, { role: "user", content: text.slice(0, 500) }]
+      temperature: 0.4,
+      max_tokens: 500,
+      messages: [{ role: "system", content: system }, ...history, { role: "user", content: text.slice(0, 800) }]
     }),
-    signal: AbortSignal.timeout(20_000)
+    signal: AbortSignal.timeout(25_000)
   });
   if (!response.ok) throw new Error(`OpenRouter HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
   const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
   const content = payload.choices?.[0]?.message?.content ?? "";
   const match = content.match(/\{[\s\S]*\}/);
-  if (!match) return null;
+  if (!match) {
+    // The model answered in plain text: treat it as a chat reply.
+    const reply = content.trim().slice(0, 3500);
+    if (!reply) return null;
+    await saveHistory([...history, { role: "user", content: text }, { role: "assistant", content: reply }]);
+    return { kind: "chat", reply };
+  }
   let parsed: Record<string, unknown>;
   try { parsed = JSON.parse(match[0]) as Record<string, unknown>; } catch { return null; }
-  return validate(parsed, symbols);
+  const intent = validate(parsed, symbols);
+  if (intent) {
+    const summary = intent.kind === "chat" ? intent.reply : `[${JSON.stringify(intent)}]`;
+    await saveHistory([...history, { role: "user", content: text }, { role: "assistant", content: summary }]);
+  }
+  return intent;
 }
 
 function validate(value: Record<string, unknown>, symbols: string[]): Intent | null {
@@ -50,6 +86,10 @@ function validate(value: Record<string, unknown>, symbols: string[]): Intent | n
       const target = Number(value.target);
       if (!Number.isFinite(target) || target <= 0 || target > 1e8) return null;
       return { kind: "volume", target, solOnly: value.solOnly === true };
+    }
+    case "chat": {
+      const reply = String(value.reply ?? "").trim().slice(0, 3500);
+      return reply ? { kind: "chat", reply } : null;
     }
     case "stop":
     case "status":
