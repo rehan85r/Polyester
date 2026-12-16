@@ -150,8 +150,21 @@ async function command(text: string, host: string): Promise<void> {
   if (name === "/vip") {
     try {
       const r = await polyesterConnectRpc<Record<string, unknown>>("vip.v1.VIPService/GetVIPStatus", {});
-      const pick = (k: string) => (r[k] === undefined ? "-" : typeof r[k] === "object" ? JSON.stringify(r[k]) : String(r[k]));
-      return send(`📊 Polyester account\nVIP tier: ${pick("tier")}\n30d settled volume (USD): ${pick("settledVolume30dUsd")}\nVolume status: ${pick("settledVolume30dStatus")}\nAvg portfolio 30d: ${pick("averageAop30dUsd")}\nNext tier: ${pick("nextTierThresholds")}\n\nRaw: ${JSON.stringify(r).slice(0, 700)}`);
+      const num = (v: unknown) => Number(v ?? 0);
+      const usd = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
+      const next = r.nextTierThresholds as { tier?: number; volumeThresholdUsd?: string } | undefined;
+      const vol = num(r.settledVolume30dUsd);
+      const lines = [
+        "📊 Polyester account",
+        `🏅 VIP tier: ${r.tier}`,
+        `📈 Pichle 30 din ki volume: ${usd(vol)}`,
+        `💼 Average portfolio: ${usd(num(r.averageAop30dUsd))}`
+      ];
+      if (next?.volumeThresholdUsd) {
+        const need = num(next.volumeThresholdUsd);
+        lines.push(`🎯 VIP ${next.tier} ke liye: ${usd(need)} volume chahiye, abhi ${usd(Math.max(0, need - vol))} baki`);
+      }
+      return send(lines.join("\n"));
     } catch (error) {
       return send(`⚠️ VIP status error: ${error instanceof Error ? error.message : error}`);
     }
