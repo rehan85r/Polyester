@@ -6,6 +6,7 @@ export type Intent =
   | { kind: "status" }
   | { kind: "balance" }
   | { kind: "claim" }
+  | { kind: "vip" }
   | { kind: "chat"; reply: string }
   | { kind: "unknown" };
 
@@ -25,6 +26,7 @@ export function parseIntent(raw: string, symbols: string[]): Intent {
   const text = raw.trim().toLowerCase();
   if (/^(stop|ruk|ruko|band|cancel)\b|\b(stop karo|band karo|ruk jao)\b/.test(text)) return { kind: "stop" };
   if (/\b(claim)\b/.test(text)) return { kind: "claim" };
+  if (/\b(vip|total volume|30d|30 day|polyester (ka )?volume|mera volume)\b/.test(text)) return { kind: "vip" };
   if (/\b(status|progress|kitna hua|kahan tak)\b/.test(text)) return { kind: "status" };
   if (/\b(balance|balances|kitne paise|kitna hai)\b/.test(text)) return { kind: "balance" };
 

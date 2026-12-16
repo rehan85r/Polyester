@@ -32,7 +32,7 @@ export async function aiParse(text: string, symbols: string[]): Promise<Intent |
     "You do not have access to the user's Polyester account details such as VIP level, fee tier, rewards, volume or prices. If asked, say plainly you can't see that from here and tell them where to look in the Polyester app, or answer the general part of the question.",
     "You must output ONE JSON object only, no text outside it.",
     'For normal conversation or questions: {"kind":"chat","reply":"<your answer>"}.',
-    'For a trading request use one of: {"kind":"swap","amount":<positive number or "all">,"from":"SYMBOL","to":"SYMBOL"} | {"kind":"volume","target":<positive number>,"solOnly":<boolean>} | {"kind":"stop"} | {"kind":"status"} | {"kind":"balance"} | {"kind":"claim"}.',
+    'For a trading request use one of: {"kind":"swap","amount":<positive number or "all">,"from":"SYMBOL","to":"SYMBOL"} | {"kind":"volume","target":<positive number>,"solOnly":<boolean>} | {"kind":"stop"} | {"kind":"status"} | {"kind":"balance"} | {"kind":"claim"} | {"kind":"vip"} (user asks for their Polyester account VIP tier / 30-day volume).',
     `Allowed symbols: ${symbols.join(", ")}.`,
     'Numbers: k=1000, m=1000000, lakh=100000. "sab", "all", "max" mean amount "all". "from" is the asset sold/spent, "to" the asset bought (e.g. "1k USDT ke BTC le lo" = swap 1000 USDT to BTC).',
     '"volume" means running a trading-volume job of a target size. Use solOnly true only if the user says SOL only.',
@@ -96,6 +96,7 @@ function validate(value: Record<string, unknown>, symbols: string[]): Intent | n
     case "status":
     case "balance":
     case "claim":
+    case "vip":
       return { kind: value.kind };
     default:
       return null;
