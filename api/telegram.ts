@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
-import { assetMeta, decToBig, floorToScale, loadJob, runChunk, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
+import { assetMeta, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
 import { parseIntent, type Intent } from "../src/nl.js";
 import { aiParse, savePending, takePending } from "../src/ai.js";
 
@@ -143,7 +143,7 @@ async function command(text: string, host: string): Promise<void> {
     if (job) await saveJob({ ...job, active: false, note: "stopped by user" });
     return send(`⏹ Stop kar diya.\n${statusText(job ? { ...job, active: false } : null)}`);
   }
-  if (name === "/status") return send(statusText(await loadJob()));
+  if (name === "/status") return send(`${statusText(await loadJob())}\n\nBot ka total volume (sab jobs): ${(await totalVolume()).toFixed(0)}`);
   if (name === "/balance") return send(await balanceText());
   if (name === "/claim") {
     const result = await polyesterConnectRpc("claims.v1.ClaimsService/ClaimDailyReward", {});
