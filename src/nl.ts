@@ -1,7 +1,7 @@
 /** Rule-based parser for plain English / Roman Urdu trading messages. No external AI service is used. */
 export type Intent =
   | { kind: "swap"; amount: number | "all"; from: string; to: string }
-  | { kind: "volume"; target: number }
+  | { kind: "volume"; target: number; solOnly?: boolean }
   | { kind: "stop" }
   | { kind: "status" }
   | { kind: "balance" }

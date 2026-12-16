@@ -3,10 +3,14 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
 import { assetMeta, decToBig, floorToScale, loadJob, runChunk, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
-import { parseIntent } from "../src/nl.js";
+import { parseIntent, type Intent } from "../src/nl.js";
+import { aiParse, savePending, takePending } from "../src/ai.js";
 
 type VercelRequest = IncomingMessage & { body?: unknown };
-type TelegramUpdate = { message?: { text?: string; chat?: { id?: number } } };
+type TelegramUpdate = {
+  message?: { text?: string; chat?: { id?: number } };
+  callback_query?: { id?: string; data?: string; message?: { chat?: { id?: number } } };
+};
 
 const CHUNK_MS = 40_000;
 
@@ -15,14 +19,16 @@ function equal(a: string | undefined, b: string | undefined): boolean {
   return timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
-async function send(text: string): Promise<void> {
+type Button = { text: string; callback_data: string };
+
+async function send(text: string, buttons?: Button[]): Promise<void> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
   if (!token || !chatId) return;
   await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text })
+    body: JSON.stringify({ chat_id: chatId, text, ...(buttons ? { reply_markup: { inline_keyboard: [buttons] } } : {}) })
   });
 }
 
@@ -68,6 +74,25 @@ async function runSwap(amount: number | "all", from: string, to: string): Promis
   await send(`✅ Ho gaya: ${text} ${from} → ${toNumber(received)} ${to}`);
 }
 
+async function execute(intent: Intent, host: string): Promise<void> {
+  if (intent.kind === "swap") return runSwap(intent.amount, intent.from, intent.to);
+  if (intent.kind === "volume") return command(`/volume ${intent.target}${intent.solOnly ? " 100 sol" : ""}`, host);
+  if (intent.kind === "stop") return command("/stop", host);
+  if (intent.kind === "status") return command("/status", host);
+  if (intent.kind === "balance") return command("/balance", host);
+  if (intent.kind === "claim") return command("/claim", host);
+}
+
+async function answerCallback(id: string | undefined, text: string): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token || !id) return;
+  await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ callback_query_id: id, text })
+  });
+}
+
 async function command(text: string, host: string): Promise<void> {
   if (!text.trim().startsWith("/")) {
     const intent = parseIntent(text, Object.keys(await assetMeta()));
@@ -77,6 +102,26 @@ async function command(text: string, host: string): Promise<void> {
     if (intent.kind === "status") return command("/status", host);
     if (intent.kind === "balance") return command("/balance", host);
     if (intent.kind === "claim") return command("/claim", host);
+    let ai: Intent | null = null;
+    try {
+      ai = await aiParse(text, Object.keys(await assetMeta()));
+    } catch (error) {
+      await send(`⚠️ AI error: ${error instanceof Error ? error.message : error}`);
+    }
+    if (ai && ai.kind !== "unknown") {
+      if (ai.kind === "swap" || ai.kind === "volume") {
+        const id = Math.random().toString(36).slice(2, 10);
+        const label = ai.kind === "swap"
+          ? `${ai.amount === "all" ? "Sab" : ai.amount} ${ai.from} → ${ai.to} swap`
+          : `${ai.target} volume job${ai.solOnly ? " (sirf SOL/USDT)" : " (saare USDT pairs)"}`;
+        await savePending(id, { intent: ai, label });
+        return send(`🤖 Maine ye samjha: ${label}\nConfirm karo?`, [
+          { text: "✅ Confirm", callback_data: `ok:${id}` },
+          { text: "❌ Cancel", callback_data: `no:${id}` }
+        ]);
+      }
+      return execute(ai, host);
+    }
     return send("Samajh nahi aaya. Aise likho:\n• swap 1k USDT to BTC\n• 500 usdt ko sol me swap karo\n• volume 1M\n• stop / status / balance / claim");
   }
   const [raw, ...args] = text.trim().split(/\s+/);
@@ -128,6 +173,21 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
   }
 
   const update = (req.body ?? {}) as TelegramUpdate;
+  const callback = update.callback_query;
+  if (callback) {
+    res.statusCode = 200;
+    res.end("ok");
+    if (String(callback.message?.chat?.id) !== process.env.TELEGRAM_CHAT_ID) return;
+    waitUntil((async () => {
+      const [action, id] = String(callback.data ?? "").split(":");
+      await answerCallback(callback.id, action === "ok" ? "Chal raha hai..." : "Cancel");
+      const pending = id ? await takePending(id) : null;
+      if (!pending) return send("Ye request expire ho gayi (5 minute). Dobara likho.");
+      if (action !== "ok") return send("❌ Cancel kar diya.");
+      return execute(pending.intent, host);
+    })().catch((error) => send(`⚠️ ${error instanceof Error ? error.message : error}`)));
+    return;
+  }
   const text = update.message?.text;
   const chatId = update.message?.chat?.id;
   res.statusCode = 200;
