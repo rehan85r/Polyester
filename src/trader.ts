@@ -120,13 +120,19 @@ export async function swapOnce(source: number, destination: number, amount: stri
     minAmountOutE18: quote.quote.minAmountOutE18,
     quoteExpiresAt: quote.quote.expiresAt
   });
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const result = await polyesterConnectRpc<SwapResult>("swap.v1.SwapService/GetSwap", { idempotencyKey: key });
+  for (let attempt = 0; attempt < 45; attempt++) {
+    let result: SwapResult;
+    try {
+      result = await polyesterConnectRpc<SwapResult>("swap.v1.SwapService/GetSwap", { idempotencyKey: key });
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      continue;
+    }
     if (result.swap?.isTerminal) {
       if (result.swap.status !== "COMPLETED") throw new Error(`Swap ${key} ended as ${result.swap.status}`);
       return e18ToBig(result.swap.receivedAmountE18);
     }
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    await new Promise((resolve) => setTimeout(resolve, attempt < 10 ? 500 : 1000));
   }
   throw new Error(`Swap ${key} did not reach a terminal state in time`);
 }
