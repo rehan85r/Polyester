@@ -172,7 +172,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
       job.active = false;
       job.note = "target reached";
       await saveJob(job);
-      await notify(`✅ Target poora: volume ${job.doneVolume.toFixed(0)} / ${job.targetVolume} (${job.legs} swaps)`);
+      await notify(`✅ Target reached: volume ${job.doneVolume.toFixed(0)} / ${job.targetVolume} (${job.legs} swaps)`);
       return job;
     }
 
@@ -198,7 +198,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
           job.active = false;
           job.note = "balance floor reached";
           await saveJob(job);
-          await notify(`⛔ Rukk gaya: USDT ${usdtAfter.toFixed(2)} (floor ${job.minUsdt}). Volume ${job.doneVolume.toFixed(0)}`);
+          await notify(`⛔ Stopped: USDT ${usdtAfter.toFixed(2)} (floor ${job.minUsdt}). Volume ${job.doneVolume.toFixed(0)}`);
           return job;
         }
       } else {
@@ -239,7 +239,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
       job.active = false;
       job.note = error instanceof Error ? error.message : "unknown error";
       await saveJob(job);
-      await notify(`⚠️ Error, bot ruk gaya: ${job.note}\nVolume ${job.doneVolume.toFixed(0)} (${job.legs} swaps)${job.holding ? `\nHolding: ${job.holding.amount} ${job.holding.symbol}` : ""}`);
+      await notify(`⚠️ Error, bot stopped: ${job.note}\nVolume ${job.doneVolume.toFixed(0)} (${job.legs} swaps)${job.holding ? `\nHolding: ${job.holding.amount} ${job.holding.symbol}` : ""}`);
       return job;
     }
   }
