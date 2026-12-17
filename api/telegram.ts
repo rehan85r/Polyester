@@ -52,26 +52,26 @@ async function balanceText(): Promise<string> {
 }
 
 function statusText(job: Job | null): string {
-  if (!job) return "Koi job nahi chali.";
-  return `${job.active ? "🟢 Chal raha hai" : "🔴 Ruka hua"}\nVolume: ${job.doneVolume.toFixed(0)} / ${job.targetVolume}\nSwaps: ${job.legs}\nUSDT floor: ${job.minUsdt}\nPairs: ${job.mode === "sol" ? "SOL/USDT" : "all"}${job.holding ? `\nHolding: ${job.holding.amount} ${job.holding.symbol}` : ""}${job.note ? `\nNote: ${job.note}` : ""}`;
+  if (!job) return "No job has run yet.";
+  return `${job.active ? "🟢 Running" : "🔴 Stopped"}\nVolume: ${job.doneVolume.toFixed(0)} / ${job.targetVolume}\nSwaps: ${job.legs}\nUSDT floor: ${job.minUsdt}\nPairs: ${job.mode === "sol" ? "SOL/USDT" : "all"}${job.holding ? `\nHolding: ${job.holding.amount} ${job.holding.symbol}` : ""}${job.note ? `\nNote: ${job.note}` : ""}`;
 }
 
 async function runSwap(amount: number | "all", from: string, to: string): Promise<void> {
   const job = await loadJob();
-  if (job?.active) return send("Volume job chal rahi hai. Pehle /stop karo, phir swap karo.");
+  if (job?.active) return send("A volume job is running. Send /stop first, then swap.");
   const meta = await assetMeta();
-  if (from === to || !meta[from] || !meta[to]) return send(`Asset samajh nahi aaya: ${from} → ${to}`);
+  if (from === to || !meta[from] || !meta[to]) return send(`Unknown asset: ${from} → ${to}`);
   const rows = await getPolyesterBalances();
   const available = decToBig(rows.find((row) => row.symbol === from)?.available ?? "0");
   const units = amount === "all" ? (available * 9999n) / 10000n : decToBig(String(amount));
   if (units <= 0n || units > available) {
-    return send(`${from} balance kam hai: ${toNumber(available)} available`);
+    return send(`Not enough ${from}: ${toNumber(available)} available`);
   }
   const text = floorToScale(units, meta[from].scale);
-  if (decToBig(text) <= 0n) return send(`Amount bohot chhota hai ${from} ke liye.`);
+  if (decToBig(text) <= 0n) return send(`Amount is too small for ${from}.`);
   await send(`🔄 Swap: ${text} ${from} → ${to} ...`);
   const received = await swapOnce(meta[from].id, meta[to].id, text, `tg-nl-${Date.now()}`);
-  await send(`✅ Ho gaya: ${text} ${from} → ${toNumber(received)} ${to}`);
+  await send(`✅ Done: ${text} ${from} → ${toNumber(received)} ${to}`);
 }
 
 async function execute(intent: Intent, host: string): Promise<void> {
@@ -116,16 +116,16 @@ async function command(text: string, host: string): Promise<void> {
         const id = Math.random().toString(36).slice(2, 10);
         const label = ai.kind === "swap"
           ? `${ai.amount === "all" ? "Sab" : ai.amount} ${ai.from} → ${ai.to} swap`
-          : `${ai.target} volume job${ai.solOnly ? " (sirf SOL/USDT)" : " (saare USDT pairs)"}`;
+          : `${ai.target} volume job${ai.solOnly ? " (SOL/USDT only)" : " (all USDT pairs)"}`;
         await savePending(id, { intent: ai, label });
-        return send(`🤖 Maine ye samjha: ${label}\nConfirm karo?`, [
+        return send(`🤖 I understood: ${label}\nConfirm?`, [
           { text: "✅ Confirm", callback_data: `ok:${id}` },
           { text: "❌ Cancel", callback_data: `no:${id}` }
         ]);
       }
       return execute(ai, host);
     }
-    return send("Samajh nahi aaya. Aise likho:\n• swap 1k USDT to BTC\n• 500 usdt ko sol me swap karo\n• volume 1M\n• stop / status / balance / claim");
+    return send("I did not understand. Try:\n• swap 1k USDT to BTC\n• volume 1M\n• stop / status / balance / claim / vip");
   }
   const [raw, ...args] = text.trim().split(/\s+/);
   const name = raw.split("@")[0].toLowerCase();
@@ -137,15 +137,15 @@ async function command(text: string, host: string): Promise<void> {
       return send("Use: /volume 3000000 [min_usdt_floor]");
     }
     await saveJob({ active: true, targetVolume: target, doneVolume: 0, legs: 0, minUsdt, mode, startedAt: new Date().toISOString() });
-    await send(`▶️ Start: ${target} volume ka target, ${mode === "sol" ? "sirf SOL/USDT" : "saare USDT pairs"}, USDT floor ${minUsdt}`);
+    await send(`▶️ Start: ${target} volume target, ${mode === "sol" ? "SOL/USDT only" : "all USDT pairs"}, USDT floor ${minUsdt}`);
     return work(host);
   }
   if (name === "/stop") {
     const job = await loadJob();
     if (job) await saveJob({ ...job, active: false, note: "stopped by user" });
-    return send(`⏹ Stop kar diya.\n${statusText(job ? { ...job, active: false } : null)}`);
+    return send(`⏹ Stopped.\n${statusText(job ? { ...job, active: false } : null)}`);
   }
-  if (name === "/status") return send(`${statusText(await loadJob())}\n\nBot ka total volume (sab jobs): ${(await totalVolume()).toFixed(0)}`);
+  if (name === "/status") return send(`${statusText(await loadJob())}\n\nBot lifetime volume (all jobs): ${(await totalVolume()).toFixed(0)}`);
   if (name === "/balance") return send(await balanceText());
   if (name === "/vip") {
     try {
@@ -157,12 +157,12 @@ async function command(text: string, host: string): Promise<void> {
       const lines = [
         "📊 Polyester account",
         `🏅 VIP tier: ${r.tier}`,
-        `📈 Pichle 30 din ki volume: ${usd(vol)}`,
-        `💼 Average portfolio: ${usd(num(r.averageAop30dUsd))}`
+        `📈 30-day volume: ${usd(vol)}`,
+        `💼 Avg portfolio: ${usd(num(r.averageAop30dUsd))}`
       ];
       if (next?.volumeThresholdUsd) {
         const need = num(next.volumeThresholdUsd);
-        lines.push(`🎯 VIP ${next.tier} ke liye: ${usd(need)} volume chahiye, abhi ${usd(Math.max(0, need - vol))} baki`);
+        lines.push(`🎯 VIP ${next.tier} needs ${usd(need)} volume, ${usd(Math.max(0, need - vol))} to go`);
       }
       return send(lines.join("\n"));
     } catch (error) {
@@ -176,10 +176,10 @@ async function command(text: string, host: string): Promise<void> {
       const got = await polyesterConnectRpc<{ swap?: Record<string, unknown> }>("swap.v1.SwapService/GetSwap", { idempotencyKey: key });
       const sw = got.swap ?? {};
       const id = sw.swapId ?? sw.id;
-      if (sw.isTerminal) return send(`Swap ${key} pehle hi khatam hai: ${sw.status}`);
-      if (!id) return send(`Swap id nahi mili. Raw: ${JSON.stringify(got).slice(0, 600)}`);
+      if (sw.isTerminal) return send(`Swap ${key} has already finished: ${sw.status}`);
+      if (!id) return send(`Swap id not found. Raw: ${JSON.stringify(got).slice(0, 600)}`);
       const res = await polyesterConnectRpc<{ swap?: Record<string, unknown> }>("swap.v1.SwapService/CancelSwap", { swapId: id });
-      return send(`🛑 Cancel bheja. Status: ${res.swap?.status ?? "?"}\n${JSON.stringify(res).slice(0, 500)}`);
+      return send(`🛑 Cancel sent. Status: ${res.swap?.status ?? "?"}\n${JSON.stringify(res).slice(0, 500)}`);
     } catch (error) {
       return send(`⚠️ Cancel error: ${error instanceof Error ? error.message : error}`);
     }
@@ -220,10 +220,10 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
     if (String(callback.message?.chat?.id) !== process.env.TELEGRAM_CHAT_ID) return;
     waitUntil((async () => {
       const [action, id] = String(callback.data ?? "").split(":");
-      await answerCallback(callback.id, action === "ok" ? "Chal raha hai..." : "Cancel");
+      await answerCallback(callback.id, action === "ok" ? "Working..." : "Cancel");
       const pending = id ? await takePending(id) : null;
-      if (!pending) return send("Ye request expire ho gayi (5 minute). Dobara likho.");
-      if (action !== "ok") return send("❌ Cancel kar diya.");
+      if (!pending) return send("This request expired (5 minutes). Please send it again.");
+      if (action !== "ok") return send("❌ Cancelled.");
       return execute(pending.intent, host);
     })().catch((error) => send(`⚠️ ${error instanceof Error ? error.message : error}`)));
     return;
