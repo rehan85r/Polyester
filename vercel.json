@@ -6,10 +6,6 @@
       "use": "@vercel/node"
     },
     {
-      "src": "api/auto-claim.ts",
-      "use": "@vercel/node"
-    },
-    {
       "src": "api/telegram.ts",
       "use": "@vercel/node",
       "config": {
@@ -23,18 +19,8 @@
       "dest": "/api/mcp.ts"
     },
     {
-      "src": "/api/auto-claim",
-      "dest": "/api/auto-claim.ts"
-    },
-    {
       "src": "/api/telegram",
       "dest": "/api/telegram.ts"
-    }
-  ],
-  "crons": [
-    {
-      "path": "/api/auto-claim",
-      "schedule": "5 0 * * *"
     }
   ]
 }
