@@ -169,6 +169,21 @@ async function command(text: string, host: string): Promise<void> {
       return send(`⚠️ VIP status error: ${error instanceof Error ? error.message : error}`);
     }
   }
+  if (name === "/cancelswap") {
+    const key = text.trim().split(/\s+/)[1];
+    if (!key) return send("Use: /cancelswap <swap key>, e.g. /cancelswap tg-1797483932645-4-b");
+    try {
+      const got = await polyesterConnectRpc<{ swap?: Record<string, unknown> }>("swap.v1.SwapService/GetSwap", { idempotencyKey: key });
+      const sw = got.swap ?? {};
+      const id = sw.swapId ?? sw.id;
+      if (sw.isTerminal) return send(`Swap ${key} pehle hi khatam hai: ${sw.status}`);
+      if (!id) return send(`Swap id nahi mili. Raw: ${JSON.stringify(got).slice(0, 600)}`);
+      const res = await polyesterConnectRpc<{ swap?: Record<string, unknown> }>("swap.v1.SwapService/CancelSwap", { swapId: id });
+      return send(`🛑 Cancel bheja. Status: ${res.swap?.status ?? "?"}\n${JSON.stringify(res).slice(0, 500)}`);
+    } catch (error) {
+      return send(`⚠️ Cancel error: ${error instanceof Error ? error.message : error}`);
+    }
+  }
   if (name === "/claim") {
     const result = await polyesterConnectRpc("claims.v1.ClaimsService/ClaimDailyReward", {});
     return send(`Claim: ${JSON.stringify(result).slice(0, 500)}`);
