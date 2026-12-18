@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
-import { assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
+import { kv, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
 import { parseIntent, type Intent } from "../src/nl.js";
 import { aiParse, savePending, takePending } from "../src/ai.js";
 
@@ -12,7 +12,8 @@ type TelegramUpdate = {
   callback_query?: { id?: string; data?: string; message?: { chat?: { id?: number } } };
 };
 
-const CHUNK_MS = 40_000;
+const CHUNK_MS = 25_000;
+const LOCK_KEY = "polyester:trader:lock";
 
 function equal(a: string | undefined, b: string | undefined): boolean {
   if (!a || !b || a.length !== b.length) return false;
@@ -41,7 +42,15 @@ async function chain(host: string): Promise<void> {
 }
 
 async function work(host: string): Promise<void> {
-  const job = await runChunk(Date.now() + CHUNK_MS, send);
+  // One worker at a time: a watchdog ping while a chunk is running must not start a second one.
+  const got = await kv(["SET", LOCK_KEY, String(Date.now()), "NX", "EX", "80"]);
+  if (got !== "OK") return;
+  let job: Job | null = null;
+  try {
+    job = await runChunk(Date.now() + CHUNK_MS, send);
+  } finally {
+    await kv(["DEL", LOCK_KEY]).catch(() => undefined);
+  }
   if (job?.active) await chain(host);
 }
 
