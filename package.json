@@ -7,8 +7,6 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.25.2",
-    "zod": "^4.1.12",
     "@vercel/functions": "^2.0.0"
   },
   "devDependencies": {
