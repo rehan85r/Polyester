@@ -105,6 +105,8 @@ type SwapResult = { swap?: { status?: string; isTerminal?: boolean; receivedAmou
 
 /** One swap: quote, execute immediately, wait for a terminal state. Returns the received amount (E18). */
 export class ImpactTooHigh extends Error {}
+/** The swap did not fill (cancelled or not finished); funds stay in the account. */
+export class SwapNotFilled extends Error {}
 
 export async function swapOnce(source: number, destination: number, amount: string, key: string, maxImpactBps?: number): Promise<bigint> {
   const quote = await polyesterConnectRpc<{ quote: { minAmountOutE18: { hi: string; lo: string }; expiresAt: string; priceImpactBps?: number } }>(
@@ -129,12 +131,28 @@ export async function swapOnce(source: number, destination: number, amount: stri
       continue;
     }
     if (result.swap?.isTerminal) {
-      if (result.swap.status !== "COMPLETED") throw new Error(`Swap ${key} ended as ${result.swap.status}`);
+      if (result.swap.status !== "COMPLETED") throw new SwapNotFilled(`Swap ${key} ended as ${result.swap.status}`);
       return e18ToBig(result.swap.receivedAmountE18);
     }
     await new Promise((resolve) => setTimeout(resolve, attempt < 10 ? 500 : 1000));
   }
-  throw new Error(`Swap ${key} did not reach a terminal state in time`);
+  // Still not finished (e.g. resting as a limit order): cancel it so the funds are released.
+  try {
+    const got = await polyesterConnectRpc<{ swap?: { swapId?: string; id?: string } }>("swap.v1.SwapService/GetSwap", { idempotencyKey: key });
+    const id = got.swap?.swapId ?? got.swap?.id;
+    if (id) await polyesterConnectRpc("swap.v1.SwapService/CancelSwap", { swapId: id });
+  } catch { /* best effort */ }
+  for (let attempt = 0; attempt < 12; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    try {
+      const result = await polyesterConnectRpc<SwapResult>("swap.v1.SwapService/GetSwap", { idempotencyKey: key });
+      if (result.swap?.isTerminal) {
+        if (result.swap.status === "COMPLETED") return e18ToBig(result.swap.receivedAmountE18);
+        break;
+      }
+    } catch { /* retry */ }
+  }
+  throw new SwapNotFilled(`Swap ${key} did not fill in time and was cancelled`);
 }
 
 const MARKET_ORDER = ["SOL", "BTC", "ETH", "BNB", "XRP", "HYPE", "LTC", "AVAX", "TRX", "DOGE", "ZEC", "XAUT", "WLD", "POL", "ARB", "BCH", "ETC", "BONK", "SHIB"];
@@ -188,7 +206,17 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
         const units = bought < balance ? bought : balance;
         const amount = floorToScale((units * 9999n) / 10000n, tokenMeta.scale);
         if (decToBig(amount) <= 0n) throw new Error(`Nothing to sell for ${symbol}`);
-        const received = await swapOnce(tokenMeta.id, usdtMeta.id, amount, `${key}-s`);
+        let received: bigint;
+        try {
+          received = await swapOnce(tokenMeta.id, usdtMeta.id, amount, `${key}-s`);
+        } catch (error) {
+          if (error instanceof SwapNotFilled) {
+            await notify(`↻ ${symbol} sell did not fill, retrying`);
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            continue;
+          }
+          throw error;
+        }
         job.doneVolume += toNumber(received);
         await addTotalVolume(toNumber(received));
         job.holding = undefined;
@@ -214,17 +242,24 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
         try {
           await swapOnce(usdtMeta.id, tokenMeta.id, spend, `${key}-b`, job.mode === "sol" ? undefined : MAX_BUY_IMPACT_BPS);
         } catch (error) {
-          if (error instanceof ImpactTooHigh) {
+          if (error instanceof SwapNotFilled) {
+            // fall through: the balance check below decides whether anything was bought
+          } else if (error instanceof ImpactTooHigh) {
             job.skip = [...(job.skip ?? []), symbol];
             await saveJob(job);
             await notify(`⏭ ${symbol} skip (${error.message})`);
             continue;
           }
-          throw error;
+          else throw error;
         }
         const after = await balanceOf(symbol);
         const gained = after - before;
-        if (gained <= 0n) throw new Error(`Buy of ${symbol} did not increase the balance`);
+        if (gained <= 0n) {
+          job.cursor = (job.cursor ?? 0) + 1;
+          await saveJob(job);
+          await notify(`↻ ${symbol} buy did not fill, trying the next market`);
+          continue;
+        }
         job.holding = { symbol, amount: floorToScale(gained, tokenMeta.scale) };
         job.cursor = (job.cursor ?? 0) + 1;
         job.doneVolume += toNumber(decToBig(spend));
