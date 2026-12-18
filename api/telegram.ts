@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
-import { assetMeta, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
+import { assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
 import { parseIntent, type Intent } from "../src/nl.js";
 import { aiParse, savePending, takePending } from "../src/ai.js";
 
@@ -136,14 +136,15 @@ async function command(text: string, host: string): Promise<void> {
     if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(minUsdt) || minUsdt < 0) {
       return send("Use: /volume 3000000 [min_usdt_floor]");
     }
-    await saveJob({ active: true, targetVolume: target, doneVolume: 0, legs: 0, minUsdt, mode, startedAt: new Date().toISOString() });
+    await saveJob({ active: true, targetVolume: target, doneVolume: 0, legs: 0, minUsdt, mode, startedAt: new Date().toISOString(), startUsdt: toNumber(await balanceOf("USDT")) });
     await send(`▶️ Start: ${target} volume target, ${mode === "sol" ? "SOL/USDT only" : "all USDT pairs"}, USDT floor ${minUsdt}`);
     return work(host);
   }
   if (name === "/stop") {
     const job = await loadJob();
     if (job) await saveJob({ ...job, active: false, note: "stopped by user" });
-    return send(`⏹ Stopped.\n${statusText(job ? { ...job, active: false } : null)}`);
+    await send(`⏹ Stopped.\n${statusText(job ? { ...job, active: false } : null)}`);
+    return job ? send(await jobSummary({ ...job, active: false })) : undefined;
   }
   if (name === "/status") return send(`${statusText(await loadJob())}\n\nBot lifetime volume (all jobs): ${(await totalVolume()).toFixed(0)}`);
   if (name === "/balance") return send(await balanceText());

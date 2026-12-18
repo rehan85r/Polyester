@@ -36,6 +36,9 @@ export type Job = {
   holding?: { symbol: string; amount: string };
   cursor?: number;
   skip?: string[];
+  /** USDT balance when the job started, and how many swaps did not fill. */
+  startUsdt?: number;
+  unfilled?: number;
 };
 
 type E18Value = { hi?: string; lo?: string };
@@ -174,7 +177,29 @@ async function usdtMarkets(meta: Record<string, AssetMeta>): Promise<string[]> {
   return enabled.filter((symbol) => meta[symbol]);
 }
 
-const MAX_BUY_IMPACT_BPS = 30;
+const MAX_BUY_IMPACT_BPS = 15;
+
+/** Plain-text report of a finished or stopped job. */
+export async function jobSummary(job: Job): Promise<string> {
+  const minutes = Math.max(1, Math.round((Date.now() - new Date(job.startedAt).getTime()) / 60000));
+  const lines = [
+    "📋 Summary",
+    `Volume: ${job.doneVolume.toFixed(0)} / ${job.targetVolume}`,
+    `Swaps: ${job.legs} (${job.unfilled ?? 0} did not fill)`,
+    `Time: ${minutes} min`
+  ];
+  if (job.startUsdt !== undefined && !job.holding) {
+    try {
+      const now = toNumber(await balanceOf("USDT"));
+      const cost = job.startUsdt - now;
+      lines.push(`USDT: ${job.startUsdt.toFixed(2)} → ${now.toFixed(2)}`);
+      lines.push(`Fees + slippage: ${cost.toFixed(2)} USDT${job.doneVolume > 0 ? ` (${((cost / job.doneVolume) * 100).toFixed(3)}% of volume)` : ""}`);
+    } catch { /* balance unavailable */ }
+  } else if (job.holding) {
+    lines.push(`Still holding ${job.holding.amount} ${job.holding.symbol}`);
+  }
+  return lines.join("\n");
+}
 
 /** Runs legs until the deadline, the target is reached, the job is stopped, or something goes wrong. */
 export async function runChunk(deadlineMs: number, notify: (text: string) => Promise<void>): Promise<Job | null> {
@@ -191,6 +216,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
       job.note = "target reached";
       await saveJob(job);
       await notify(`✅ Target reached: volume ${job.doneVolume.toFixed(0)} / ${job.targetVolume} (${job.legs} swaps)`);
+      await notify(await jobSummary(job));
       return job;
     }
 
@@ -211,6 +237,8 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
           received = await swapOnce(tokenMeta.id, usdtMeta.id, amount, `${key}-s`);
         } catch (error) {
           if (error instanceof SwapNotFilled) {
+            job.unfilled = (job.unfilled ?? 0) + 1;
+            await saveJob(job);
             await notify(`↻ ${symbol} sell did not fill, retrying`);
             await new Promise((resolve) => setTimeout(resolve, 2000));
             continue;
@@ -227,6 +255,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
           job.note = "balance floor reached";
           await saveJob(job);
           await notify(`⛔ Stopped: USDT ${usdtAfter.toFixed(2)} (floor ${job.minUsdt}). Volume ${job.doneVolume.toFixed(0)}`);
+          await notify(await jobSummary(job));
           return job;
         }
       } else {
@@ -256,6 +285,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
         const gained = after - before;
         if (gained <= 0n) {
           job.cursor = (job.cursor ?? 0) + 1;
+          job.unfilled = (job.unfilled ?? 0) + 1;
           await saveJob(job);
           await notify(`↻ ${symbol} buy did not fill, trying the next market`);
           continue;
@@ -275,6 +305,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
       job.note = error instanceof Error ? error.message : "unknown error";
       await saveJob(job);
       await notify(`⚠️ Error, bot stopped: ${job.note}\nVolume ${job.doneVolume.toFixed(0)} (${job.legs} swaps)${job.holding ? `\nHolding: ${job.holding.amount} ${job.holding.symbol}` : ""}`);
+      await notify(await jobSummary(job));
       return job;
     }
   }
