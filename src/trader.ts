@@ -39,6 +39,8 @@ export type Job = {
   /** USDT balance when the job started, and how many swaps did not fill. */
   startUsdt?: number;
   unfilled?: number;
+  /** Progress notifications already sent (0-3 for 25%, 50%, 75%). */
+  milestones?: number;
 };
 
 type E18Value = { hi?: string; lo?: string };
@@ -247,7 +249,6 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
           if (error instanceof SwapNotFilled) {
             job.unfilled = (job.unfilled ?? 0) + 1;
             await saveJob(job);
-            await notify(`↻ ${symbol} sell did not fill, retrying`);
             await new Promise((resolve) => setTimeout(resolve, 2000));
             continue;
           }
@@ -284,7 +285,6 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
           } else if (error instanceof ImpactTooHigh) {
             job.skip = [...(job.skip ?? []), symbol];
             await saveJob(job);
-            await notify(`⏭ ${symbol} skip (${error.message})`);
             continue;
           }
           else throw error;
@@ -295,7 +295,6 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
           job.cursor = (job.cursor ?? 0) + 1;
           job.unfilled = (job.unfilled ?? 0) + 1;
           await saveJob(job);
-          await notify(`↻ ${symbol} buy did not fill, trying the next market`);
           continue;
         }
         job.holding = { symbol, amount: floorToScale(gained, tokenMeta.scale) };
@@ -305,8 +304,11 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
         job.legs += 1;
       }
       await saveJob(job);
-      if (job.legs % 20 === 0) {
-        await notify(`📈 ${job.legs} swaps, volume ${job.doneVolume.toFixed(0)} / ${job.targetVolume}`);
+      const reached = Math.min(3, Math.floor((job.doneVolume / job.targetVolume) * 4));
+      if (reached > (job.milestones ?? 0) && job.doneVolume < job.targetVolume) {
+        job.milestones = reached;
+        await saveJob(job);
+        await notify(`📈 ${reached * 25}% done: volume ${job.doneVolume.toFixed(0)} / ${job.targetVolume} (${job.legs} swaps)`);
       }
     } catch (error) {
       job.active = false;
