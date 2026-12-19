@@ -12,7 +12,7 @@ type TelegramUpdate = {
   callback_query?: { id?: string; data?: string; message?: { chat?: { id?: number } } };
 };
 
-const CHUNK_MS = 20_000;
+const CHUNK_MS = 230_000;
 const LOCK_KEY = "polyester:trader:lock";
 
 function equal(a: string | undefined, b: string | undefined): boolean {
@@ -54,10 +54,10 @@ async function chain(host: string): Promise<void> {
 
 async function work(host: string): Promise<void> {
   // One worker at a time: a watchdog ping while a chunk is running must not start a second one.
-  const got = await kv(["SET", LOCK_KEY, String(Date.now()), "NX", "EX", "80"]);
+  const got = await kv(["SET", LOCK_KEY, String(Date.now()), "NX", "EX", "300"]);
   if (got !== "OK") return;
   let job: Job | null = null;
-  setHardDeadline(Date.now() + 55_000);
+  setHardDeadline(Date.now() + 285_000);
   try {
     job = await runChunk(Date.now() + CHUNK_MS, send);
   } finally {
@@ -164,7 +164,7 @@ async function command(text: string, host: string): Promise<void> {
   if (name === "/resume") {
     const job = await loadJob();
     if (!job || (job.doneVolume >= job.targetVolume && !job.holding)) return send("Nothing to resume. Start a job with: volume 200k");
-    if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait about 1 minute, then send /resume again.");
+    if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait a few minutes, then send /resume again.");
     await saveJob({ ...job, active: true, note: "resumed" });
     await send(`▶️ Resuming: ${job.doneVolume.toFixed(0)} / ${job.targetVolume}${job.holding ? `, holding ${job.holding.amount} ${job.holding.symbol}` : ""}`);
     return work(host);
