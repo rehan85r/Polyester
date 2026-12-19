@@ -189,24 +189,31 @@ async function usdtMarkets(meta: Record<string, AssetMeta>): Promise<string[]> {
 
 const MAX_BUY_IMPACT_BPS = 15;
 
+function shortUsd(n: number): string {
+  const abs = Math.abs(n);
+  if (abs >= 1_000_000) return `$${(n / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M`;
+  if (abs >= 1_000) return `$${(n / 1_000).toFixed(1).replace(/\.0$/, "")}K`;
+  return `$${n.toFixed(0)}`;
+}
+
 /** Plain-text report of a finished or stopped job. */
 export async function jobSummary(job: Job): Promise<string> {
   const minutes = Math.max(1, Math.round((Date.now() - new Date(job.startedAt).getTime()) / 60000));
   const lines = [
-    "📋 Summary",
-    `Volume: ${job.doneVolume.toFixed(0)} / ${job.targetVolume}`,
-    `Swaps: ${job.legs} (${job.unfilled ?? 0} did not fill)`,
-    `Time: ${minutes} min`
+    "📋 Your Polyester Summary",
+    "",
+    `Volume: ${shortUsd(job.doneVolume)}`,
+    `Swaps: ${job.legs}`,
+    `Time: ${minutes} Min`
   ];
   if (job.startUsdt !== undefined && !job.holding) {
     try {
       const now = toNumber(await balanceOf("USDT"));
-      const cost = job.startUsdt - now;
-      lines.push(`USDT: ${job.startUsdt.toFixed(2)} → ${now.toFixed(2)}`);
-      lines.push(`Fees + slippage: ${cost.toFixed(2)} USDT${job.doneVolume > 0 ? ` (${((cost / job.doneVolume) * 100).toFixed(3)}% of volume)` : ""}`);
+      lines.push(`Fee: $${Math.max(0, job.startUsdt - now).toFixed(2)} USDT`);
+      lines.push(`Balance: $${Math.round(job.startUsdt).toLocaleString("en-US")} → $${Math.round(now).toLocaleString("en-US")}`);
     } catch { /* balance unavailable */ }
   } else if (job.holding) {
-    lines.push(`Still holding ${job.holding.amount} ${job.holding.symbol}`);
+    lines.push(`Still holding: ${job.holding.amount} ${job.holding.symbol}`);
   }
   return lines.join("\n");
 }
