@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
-import { kv, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
+import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
 import { parseIntent, type Intent } from "../src/nl.js";
 import { aiParse, savePending, takePending } from "../src/ai.js";
 
@@ -12,7 +12,7 @@ type TelegramUpdate = {
   callback_query?: { id?: string; data?: string; message?: { chat?: { id?: number } } };
 };
 
-const CHUNK_MS = 25_000;
+const CHUNK_MS = 20_000;
 const LOCK_KEY = "polyester:trader:lock";
 
 function equal(a: string | undefined, b: string | undefined): boolean {
@@ -34,11 +34,22 @@ async function send(text: string, buttons?: Button[]): Promise<void> {
 }
 
 async function chain(host: string): Promise<void> {
-  await fetch(`https://${host}/api/telegram`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-chain-secret": process.env.TELEGRAM_WEBHOOK_SECRET ?? "" },
-    body: JSON.stringify({ chain: true })
-  });
+  let lastError = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await fetch(`https://${host}/api/telegram`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-chain-secret": process.env.TELEGRAM_WEBHOOK_SECRET ?? "" },
+        body: JSON.stringify({ chain: true })
+      });
+      if (response.ok) return;
+      lastError = `HTTP ${response.status}`;
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  await send(`⚠️ Could not continue the job (${lastError}). Send /resume.`);
 }
 
 async function work(host: string): Promise<void> {
@@ -46,6 +57,7 @@ async function work(host: string): Promise<void> {
   const got = await kv(["SET", LOCK_KEY, String(Date.now()), "NX", "EX", "80"]);
   if (got !== "OK") return;
   let job: Job | null = null;
+  setHardDeadline(Date.now() + 55_000);
   try {
     job = await runChunk(Date.now() + CHUNK_MS, send);
   } finally {
@@ -149,6 +161,14 @@ async function command(text: string, host: string): Promise<void> {
     await send(`▶️ Start: ${target} volume target, ${mode === "sol" ? "SOL/USDT only" : "all USDT pairs"}, USDT floor ${minUsdt}`);
     return work(host);
   }
+  if (name === "/resume") {
+    const job = await loadJob();
+    if (!job || (job.doneVolume >= job.targetVolume && !job.holding)) return send("Nothing to resume. Start a job with: volume 200k");
+    if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait about 1 minute, then send /resume again.");
+    await saveJob({ ...job, active: true, note: "resumed" });
+    await send(`▶️ Resuming: ${job.doneVolume.toFixed(0)} / ${job.targetVolume}${job.holding ? `, holding ${job.holding.amount} ${job.holding.symbol}` : ""}`);
+    return work(host);
+  }
   if (name === "/stop") {
     const job = await loadJob();
     if (job) await saveJob({ ...job, active: false, note: "stopped by user" });
@@ -198,7 +218,7 @@ async function command(text: string, host: string): Promise<void> {
     const result = await polyesterConnectRpc("claims.v1.ClaimsService/ClaimDailyReward", {});
     return send(`Claim: ${JSON.stringify(result).slice(0, 500)}`);
   }
-  return send("Commands:\n/volume <target> [usdt_floor]\n/stop\n/status\n/balance\n/claim\n/vip");
+  return send("Commands:\n/volume <target> [usdt_floor]\n/stop\n/status\n/balance\n/claim\n/vip\n/resume");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
