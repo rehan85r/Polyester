@@ -106,6 +106,12 @@ export async function balanceOf(symbol: string): Promise<bigint> {
 
 type SwapResult = { swap?: { status?: string; isTerminal?: boolean; receivedAmountE18?: E18Value } };
 
+/** Latest moment (ms epoch) this serverless invocation may still be working; swaps must finish before it. */
+let hardDeadline = Number.POSITIVE_INFINITY;
+export function setHardDeadline(ms: number): void {
+  hardDeadline = ms;
+}
+
 /** One swap: quote, execute immediately, wait for a terminal state. Returns the received amount (E18). */
 export class ImpactTooHigh extends Error {}
 /** The swap did not fill (cancelled or not finished); funds stay in the account. */
@@ -125,7 +131,8 @@ export async function swapOnce(source: number, destination: number, amount: stri
     minAmountOutE18: quote.quote.minAmountOutE18,
     quoteExpiresAt: quote.quote.expiresAt
   });
-  for (let attempt = 0; attempt < 45; attempt++) {
+  const pollUntil = Math.min(Date.now() + 25_000, hardDeadline - 10_000);
+  for (let attempt = 0; attempt === 0 || Date.now() < pollUntil; attempt++) {
     let result: SwapResult;
     try {
       result = await polyesterConnectRpc<SwapResult>("swap.v1.SwapService/GetSwap", { idempotencyKey: key });
@@ -145,7 +152,8 @@ export async function swapOnce(source: number, destination: number, amount: stri
     const id = got.swap?.swapId ?? got.swap?.id;
     if (id) await polyesterConnectRpc("swap.v1.SwapService/CancelSwap", { swapId: id });
   } catch { /* best effort */ }
-  for (let attempt = 0; attempt < 12; attempt++) {
+  const settleUntil = Math.min(Date.now() + 8_000, hardDeadline - 1_000);
+  while (Date.now() < settleUntil) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     try {
       const result = await polyesterConnectRpc<SwapResult>("swap.v1.SwapService/GetSwap", { idempotencyKey: key });
