@@ -1,0 +1,346 @@
+import { polyesterConnectRpc } from "./polyester-auth.js";
+import { kv, addTotalVolume } from "./trader.js";
+
+/**
+ * Maker-mode volume trader: quotes post-only limit orders at the best bid/ask (so fills pay the lower maker fee),
+ * waits briefly, cancels and re-quotes. BUY at the bid, then SELL at the ask, one pair at a time.
+ * Post-only orders never take liquidity; they are rejected instead (POST_ONLY_CROSS), and self-trade prevention stays on.
+ */
+const MAKER_KEY = "polyester:maker:job";
+const QUOTE_WAIT_MS = 20_000;
+const SELL_FALLBACK_TRIES = 12;
+const POLL_MS = 2_000;
+
+export type MakerJob = {
+  active: boolean;
+  symbol: string;
+  target: number;
+  done: number;
+  fills: number;
+  orderUsd: number;
+  phase: "BUY" | "SELL";
+  holdScaled: string;
+  sellTries: number;
+  requotes: number;
+  fallbackSells: number;
+  cost: number;
+  proceeds: number;
+  startedAt: string;
+  milestones?: number;
+  errors?: number;
+  note?: string;
+  openClientId?: string;
+  openSide?: "BUY" | "SELL";
+};
+
+type Pair = {
+  symbolId: number;
+  baseQuantityScale: number;
+  tickSize: string;
+  stepSize: string;
+  minQtyBase: string;
+  minNotionalQuote: string;
+  status?: string;
+};
+type RpcError = Error & { message: string };
+type Order = { status?: string; cumQtyScaled?: string; avgPriceTicks?: string; leavesQtyScaled?: string };
+
+export async function loadMakerJob(): Promise<MakerJob | null> {
+  const raw = await kv(["GET", MAKER_KEY]);
+  return typeof raw === "string" ? (JSON.parse(raw) as MakerJob) : null;
+}
+export async function saveMakerJob(job: MakerJob): Promise<void> {
+  await kv(["SET", MAKER_KEY, JSON.stringify(job)]);
+}
+
+function parseDec(value: string, scale: number): bigint {
+  const [whole, frac = ""] = String(value).split(".");
+  return BigInt(whole + (frac + "0".repeat(scale)).slice(0, scale));
+}
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+async function getPair(symbol: string): Promise<Pair> {
+  const cfg = await polyesterConnectRpc<{ pairs?: (Pair & { symbol: string })[] }>("marketdata.v1.MarketDataService/GetSpotConfig", {});
+  const pair = cfg.pairs?.find((p) => p.symbol === symbol);
+  if (!pair) throw new Error(`Unknown pair ${symbol}`);
+  if (pair.status && pair.status !== "PAIR_STATUS_ENABLED" && !/POST_ONLY/.test(pair.status)) throw new Error(`${symbol} is not tradable (${pair.status})`);
+  return pair;
+}
+
+async function topOfBook(pair: Pair): Promise<{ bid: bigint; ask: bigint } | null> {
+  const book = await polyesterConnectRpc<{ available?: boolean; bids?: { priceTicks: string }[]; asks?: { priceTicks: string }[] }>(
+    "orderbook.v1.OrderbookService/GetOrderBook",
+    { symbolId: pair.symbolId, depth: "DEPTH_5" }
+  );
+  if (!book.available || !book.bids?.length || !book.asks?.length) return null;
+  return { bid: BigInt(book.bids[0].priceTicks), ask: BigInt(book.asks[0].priceTicks) };
+}
+
+function qtyFor(pair: Pair, usd: number, priceTicks: bigint): bigint {
+  const bs = BigInt(pair.baseQuantityScale);
+  let qty = (BigInt(Math.round(usd * 1e6)) * 10n ** bs * 1000n) / priceTicks;
+  const step = parseDec(pair.stepSize, pair.baseQuantityScale);
+  if (step > 0n) qty -= qty % step;
+  return qty;
+}
+function floorQty(pair: Pair, qty: bigint): bigint {
+  const step = parseDec(pair.stepSize, pair.baseQuantityScale);
+  return step > 0n ? qty - (qty % step) : qty;
+}
+function usdOf(pair: Pair, qtyScaled: bigint, priceTicks: bigint): number {
+  return (Number(qtyScaled) / 10 ** pair.baseQuantityScale) * (Number(priceTicks) / 1e9);
+}
+
+async function create(pair: Pair, side: "BUY" | "SELL", qty: bigint, kind: { limit: bigint } | { marketBps: number }, clientOrderId: string): Promise<void> {
+  const order: Record<string, unknown> = { symbolId: pair.symbolId, side, baseQtyScaled: qty.toString(), clientOrderId };
+  if ("limit" in kind) order.limitGtc = { priceTicks: kind.limit.toString(), postOnly: true };
+  else order.marketIoc = { maxSlippageBps: kind.marketBps };
+  await polyesterConnectRpc("orders.v1.OrdersService/CreateOrder", { order });
+}
+async function readOrder(clientOrderId: string): Promise<Order | undefined> {
+  const r = await polyesterConnectRpc<{ order?: Order }>("orders.v1.OrdersReadService/GetOrder", { clientOrderId, includeExecutionHistory: false });
+  return r.order;
+}
+async function cancel(pair: Pair, clientOrderId: string): Promise<void> {
+  try {
+    await polyesterConnectRpc("orders.v1.OrdersService/CancelOrder", { clientOrderId, symbolId: pair.symbolId });
+  } catch (e) {
+    if (!/ALREADY_TERMINAL|ORDER_UNKNOWN/i.test(errText(e))) throw e;
+  }
+}
+const terminal = (o?: Order) => !!o && ["FILLED", "CANCELED", "REJECTED"].includes(String(o.status));
+
+/** Waits for a fill up to maxMs, then cancels what is left and returns the final order state. */
+async function waitAndCancel(pair: Pair, clientId: string, maxMs: number): Promise<Order | undefined> {
+  const end = Date.now() + Math.max(0, maxMs);
+  let order: Order | undefined;
+  while (Date.now() < end) {
+    await sleep(POLL_MS);
+    try { order = await readOrder(clientId); } catch { /* order may not be visible yet */ }
+    if (terminal(order)) return order;
+  }
+  await cancel(pair, clientId);
+  for (let i = 0; i < 5; i++) {
+    await sleep(1_200);
+    try { order = await readOrder(clientId); } catch { /* retry */ }
+    if (terminal(order)) break;
+  }
+  return order;
+}
+
+function applyFill(job: MakerJob, pair: Pair, side: "BUY" | "SELL", order: Order | undefined): number {
+  const cum = BigInt(order?.cumQtyScaled ?? "0");
+  if (cum <= 0n) return 0;
+  const usd = usdOf(pair, cum, BigInt(order?.avgPriceTicks ?? "0"));
+  job.done += usd;
+  job.fills += 1;
+  if (side === "BUY") {
+    job.holdScaled = (BigInt(job.holdScaled) + cum).toString();
+    job.cost += usd;
+    job.phase = "SELL";
+    job.sellTries = 0;
+  } else {
+    job.holdScaled = (BigInt(job.holdScaled) - cum).toString();
+    job.proceeds += usd;
+  }
+  return usd;
+}
+
+const shortUsd = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}K` : `$${n.toFixed(0)}`);
+
+export function makerSummary(job: MakerJob): string {
+  const mins = Math.max(1, Math.round((Date.now() - new Date(job.startedAt).getTime()) / 60000));
+  const pnl = job.proceeds - job.cost;
+  const holding = BigInt(job.holdScaled) > 0n;
+  return [
+    "📋 Your Maker Summary",
+    "",
+    `Pair: ${job.symbol}`,
+    `Volume: ${shortUsd(job.done)}`,
+    `Filled orders: ${job.fills}`,
+    `Re-quotes (unfilled): ${job.requotes}`,
+    `Market-sell fallbacks: ${job.fallbackSells}`,
+    `Time: ${mins} Min`,
+    holding ? "Still holding some base asset (check /balance)." : `Price result (before fees): ${pnl >= 0 ? "+" : "-"}$${Math.abs(pnl).toFixed(2)}`
+  ].join("\n");
+}
+
+export function makerStatus(job: MakerJob | null): string {
+  if (!job) return "No maker job has run yet.";
+  return `${job.active ? "🟢 Maker running" : "🔴 Maker stopped"}\nPair: ${job.symbol}\nVolume: ${job.done.toFixed(0)} / ${job.target}\nFilled orders: ${job.fills}\nPhase: ${job.phase}\nOrder size: $${job.orderUsd}${job.note ? `\nNote: ${job.note}` : ""}`;
+}
+
+/** Saves the job without losing a /stop that arrived while a quote was in flight. */
+async function persist(job: MakerJob): Promise<void> {
+  const current = await loadMakerJob().catch(() => null);
+  if (current && !current.active && current.note === "stopped by user") {
+    job.active = false;
+    job.note = current.note;
+  }
+  await saveMakerJob(job);
+}
+
+/** Runs quote cycles until the chunk deadline. Always leaves no resting order behind. */
+export async function runMakerChunk(deadlineMs: number, notify: (text: string) => Promise<void>): Promise<MakerJob | null> {
+  const job = await loadMakerJob();
+  if (!job || !job.active) return job;
+  const pair = await getPair(job.symbol);
+
+  // Reconcile an order that was open when a previous worker stopped.
+  if (job.openClientId && job.openSide) {
+    try {
+      await cancel(pair, job.openClientId);
+      await sleep(1_500);
+      applyFill(job, pair, job.openSide, await readOrder(job.openClientId));
+    } catch { /* nothing to reconcile */ }
+    job.openClientId = undefined;
+    job.openSide = undefined;
+  }
+
+  let seq = 0;
+  while (job.active && Date.now() < deadlineMs - 12_000) {
+    const finishing = job.done >= job.target;
+    if (finishing && BigInt(job.holdScaled) <= 0n) break;
+    const fresh = await loadMakerJob();
+    if (!fresh?.active) { job.active = false; break; }
+
+    const top = await topOfBook(pair).catch(() => null);
+    if (!top) { await sleep(3_000); continue; }
+
+    let side: "BUY" | "SELL" = job.phase;
+    if (finishing) side = "SELL";
+    let qty: bigint;
+    let price: bigint;
+    if (side === "BUY") {
+      price = top.bid;
+      qty = qtyFor(pair, job.orderUsd, price);
+    } else {
+      price = top.ask;
+      qty = floorQty(pair, BigInt(job.holdScaled));
+    }
+    const minQty = parseDec(pair.minQtyBase, pair.baseQuantityScale);
+    if (qty < minQty) {
+      if (side === "SELL") { job.holdScaled = "0"; job.phase = "BUY"; continue; } // leftover dust
+      job.active = false;
+      job.note = "Order size is below the pair minimum. Use a bigger size.";
+      break;
+    }
+
+    const clientId = `mk-${Date.now().toString(36)}-${seq++}`;
+    job.openClientId = clientId;
+    job.openSide = side;
+    await persist(job);
+    try {
+      let order: Order | undefined;
+      if (side === "SELL" && job.sellTries >= SELL_FALLBACK_TRIES) {
+        await create(pair, side, qty, { marketBps: 50 }, clientId);
+        await sleep(1_500);
+        order = await readOrder(clientId).catch(() => undefined);
+        job.fallbackSells += 1;
+        job.sellTries = 0;
+      } else {
+        await create(pair, side, qty, { limit: price }, clientId);
+        order = await waitAndCancel(pair, clientId, Math.min(QUOTE_WAIT_MS, deadlineMs - Date.now() - 8_000));
+      }
+      const before = job.done;
+      applyFill(job, pair, side, order);
+      if (job.done === before) {
+        job.requotes += 1;
+        if (side === "SELL") job.sellTries += 1;
+      }
+      job.errors = 0;
+    } catch (e) {
+      const text = errText(e);
+      await cancel(pair, clientId).catch(() => undefined);
+      if (/POST_ONLY_CROSS/.test(text)) {
+        await sleep(500);
+      } else {
+        job.errors = (job.errors ?? 0) + 1;
+        if (/INSUFFICIENT_FUNDS|PERMISSION|FORBIDDEN|UNAUTHORIZED|SYMBOL|PAIR_/i.test(text) || job.errors >= 3) {
+          job.active = false;
+          job.note = `Stopped: ${text.slice(0, 200)}`;
+        } else {
+          await sleep(1_500);
+        }
+      }
+    }
+    job.openClientId = undefined;
+    job.openSide = undefined;
+
+    const pct = job.done / job.target;
+    const reached = Math.min(3, Math.floor(pct * 4));
+    if (job.active && reached > (job.milestones ?? 0) && pct < 1) {
+      job.milestones = reached;
+      await notify(`📈 ${reached * 25}% done: volume ${job.done.toFixed(0)} / ${job.target} (${job.fills} fills)`);
+    }
+    await persist(job);
+  }
+
+  const done = job.done >= job.target && BigInt(job.holdScaled) <= 0n;
+  if (done && job.active) {
+    job.active = false;
+    job.note = "target reached";
+    await notify(`✅ Target reached: ${job.done.toFixed(0)} volume`);
+  }
+  if (!job.active) {
+    await addTotalVolume(job.done).catch(() => undefined);
+    await persist(job);
+    await notify(job.note?.startsWith("Stopped") || job.note?.startsWith("Order size") ? `⚠️ ${job.note}` : "⏹ Maker job finished.");
+    await notify(makerSummary(job));
+  } else {
+    await persist(job);
+  }
+  return job;
+}
+
+/** Safe API check: one far-from-market post-only buy for the minimum size, read back, cancel. It cannot fill. */
+export async function makerTest(symbol: string): Promise<string> {
+  const pair = await getPair(symbol);
+  const top = await topOfBook(pair);
+  if (!top) return "Order book is not available right now. Try again in a minute.";
+  const tick = parseDec(pair.tickSize, 9);
+  let price = (top.bid * 90n) / 100n;
+  if (tick > 0n) price -= price % tick;
+  const minNotional = Number(pair.minNotionalQuote) || 10;
+  const qty = qtyFor(pair, minNotional * 1.2, price);
+  const clientId = `mk-test-${Date.now().toString(36)}`;
+  const lines = [`Pair ${symbol} (id ${pair.symbolId}), best bid ${(Number(top.bid) / 1e9).toFixed(4)}`];
+  try {
+    await create(pair, "BUY", qty, { limit: price }, clientId);
+    lines.push("✅ Post-only order placed (10% below the market, cannot fill).");
+    await sleep(1_500);
+    const order = await readOrder(clientId).catch((e) => { lines.push("Read failed: " + errText(e).slice(0, 150)); return undefined; });
+    if (order) lines.push(`✅ Read back: status ${order.status}`);
+  } catch (e) {
+    lines.push("❌ Place failed: " + errText(e).slice(0, 400));
+    return lines.join("\n");
+  }
+  try {
+    await cancel(pair, clientId);
+    await sleep(1_500);
+    const order = await readOrder(clientId).catch(() => undefined);
+    lines.push(`✅ Cancel sent (status ${order?.status ?? "unknown"}).`);
+  } catch (e) {
+    lines.push("❌ Cancel failed: " + errText(e).slice(0, 300) + "\nCancel it manually in the Polyester app (Open Orders).");
+  }
+  return lines.join("\n");
+}
+
+export function parseAmount(raw: string | undefined): number {
+  const m = /^(\d+(?:\.\d+)?)([kKmM]?)$/.exec(String(raw ?? "").replace(/,/g, ""));
+  if (!m) return NaN;
+  return Number(m[1]) * (m[2].toLowerCase() === "m" ? 1e6 : m[2].toLowerCase() === "k" ? 1e3 : 1);
+}
+
+export async function startMakerJob(target: number, symbol: string, orderUsd: number): Promise<MakerJob> {
+  const pair = await getPair(symbol); // validates the pair before starting
+  const minNotional = Number(pair.minNotionalQuote) || 10;
+  if (orderUsd < minNotional * 1.1) throw new Error(`Order size must be at least $${(minNotional * 1.1).toFixed(0)} for ${symbol}.`);
+  const job: MakerJob = {
+    active: true, symbol, target, done: 0, fills: 0, orderUsd, phase: "BUY", holdScaled: "0",
+    sellTries: 0, requotes: 0, fallbackSells: 0, cost: 0, proceeds: 0, startedAt: new Date().toISOString(), milestones: 0
+  };
+  await saveMakerJob(job);
+  return job;
+}
