@@ -12,11 +12,29 @@ export async function feesText(): Promise<string> {
   try { data = JSON.parse(text); } catch { return `Unexpected response: ${text.slice(0, 500)}`; }
   const list = findList(data);
   if (!list) return `Fee rates (raw):\n${JSON.stringify(data).slice(0, 1500)}`;
-  const lines = list.slice(0, 40).map((row) => {
-    const parts = Object.entries(row).map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`);
-    return "• " + parts.join(", ");
-  });
-  return `💸 Spot fee rates (${list.length} markets)\n${lines.join("\n")}`.slice(0, 3800);
+  const n = (v: unknown) => Number(v);
+  const rows = list
+    .map((r) => {
+      const bd = (r.breakdown ?? {}) as Record<string, unknown>;
+      const mm = (bd.marketMultiplier ?? {}) as Record<string, unknown>;
+      const disc = Array.isArray(bd.accountDiscounts) ? bd.accountDiscounts.length : 0;
+      return {
+        symbol: String(r.symbol),
+        maker: n(r.makerFeeRatePercent),
+        taker: n(r.takerFeeRatePercent),
+        tier: r.vipTier,
+        promo: n(mm.makerMultiplierPercent ?? 100) !== 100 || n(mm.takerMultiplierPercent ?? 100) !== 100 || disc > 0
+      };
+    })
+    .sort((x, y) => x.taker - y.taker || x.maker - y.maker);
+  const f = (v: number) => (Number.isFinite(v) ? `${+v.toFixed(4)}%` : "?");
+  const lines = rows.map((r) => `${r.promo ? "🎁 " : ""}${r.symbol}: maker ${f(r.maker)} / taker ${f(r.taker)}`);
+  const promos = rows.filter((r) => r.promo).length;
+  return [
+    `💸 Spot fees (VIP ${rows[0]?.tier}), cheapest taker first`,
+    ...lines,
+    promos ? `🎁 = promotion/discount active (${promos})` : "No promotions or discounts active."
+  ].join("\n").slice(0, 3800);
 }
 
 function findList(v: unknown): Record<string, unknown>[] | undefined {
