@@ -4,6 +4,7 @@ import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
 import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
 import { feesText } from "../src/fees.js";
+import { loadMakerJob, saveMakerJob, runMakerChunk, makerTest, makerStatus, makerSummary, parseAmount, startMakerJob } from "../src/maker.js";
 import { parseIntent, type Intent } from "../src/nl.js";
 import { aiParse, savePending, takePending } from "../src/ai.js";
 
@@ -57,14 +58,19 @@ async function work(host: string): Promise<void> {
   // One worker at a time: a watchdog ping while a chunk is running must not start a second one.
   const got = await kv(["SET", LOCK_KEY, String(Date.now()), "NX", "EX", "300"]);
   if (got !== "OK") return;
-  let job: Job | null = null;
+  let active = false;
   setHardDeadline(Date.now() + 285_000);
   try {
-    job = await runChunk(Date.now() + CHUNK_MS, send);
+    const maker = await loadMakerJob();
+    if (maker?.active) {
+      active = !!(await runMakerChunk(Date.now() + CHUNK_MS, send))?.active;
+    } else {
+      active = !!(await runChunk(Date.now() + CHUNK_MS, send))?.active;
+    }
   } finally {
     await kv(["DEL", LOCK_KEY]).catch(() => undefined);
   }
-  if (job?.active) await chain(host);
+  if (active) await chain(host);
 }
 
 async function balanceText(): Promise<string> {
@@ -151,7 +157,25 @@ async function command(text: string, host: string): Promise<void> {
   }
   const [raw, ...args] = text.trim().split(/\s+/);
   const name = raw.split("@")[0].toLowerCase();
+  if (name === "/maker") {
+    const target = parseAmount(args[0]);
+    const symbol = (args[1] ?? "BTC-USDT").toUpperCase();
+    const orderUsd = args[2] ? parseAmount(args[2]) : 500;
+    if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(orderUsd) || orderUsd <= 0) {
+      return send("Use: /maker 100k [PAIR] [order_usd]\nExample: /maker 100k BTC-USDT 500\nFirst run /makertest to check the API.");
+    }
+    if ((await loadJob())?.active) return send("A swap volume job is running. Send /stop first.");
+    if ((await loadMakerJob())?.active) return send("A maker job is already running. Send /stop first.");
+    if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait a few minutes and try again.");
+    const mj = await startMakerJob(target, symbol, orderUsd);
+    await send(`▶️ Maker mode: target ${mj.target} volume on ${mj.symbol}, $${mj.orderUsd} per order. Post-only limit orders (maker fee). Progress at 25/50/75%.`);
+    return work(host);
+  }
+  if (name === "/makertest") {
+    return send(await makerTest((args[0] ?? "BTC-USDT").toUpperCase()));
+  }
   if (name === "/volume") {
+    if ((await loadMakerJob())?.active) return send("A maker job is running. Send /stop first.");
     const target = Number(args[0]);
     const mode = args.some((arg) => arg.toLowerCase() === "sol") ? "sol" : "all";
     const minUsdt = args[1] && !Number.isNaN(Number(args[1])) ? Number(args[1]) : 100;
@@ -163,6 +187,16 @@ async function command(text: string, host: string): Promise<void> {
     return work(host);
   }
   if (name === "/resume") {
+    const mj = await loadMakerJob();
+    const sj = await loadJob();
+    const makerNewer = !!mj && (!sj || new Date(mj.startedAt).getTime() > new Date(sj.startedAt).getTime());
+    if (mj && makerNewer) {
+      if (mj.done >= mj.target && BigInt(mj.holdScaled) <= 0n) return send("Nothing to resume. Start a job with: /maker 100k");
+      if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait a few minutes, then send /resume again.");
+      await saveMakerJob({ ...mj, active: true, note: "resumed" });
+      await send(`▶️ Resuming maker job: ${mj.done.toFixed(0)} / ${mj.target}`);
+      return work(host);
+    }
     const job = await loadJob();
     if (!job || (job.doneVolume >= job.targetVolume && !job.holding)) return send("Nothing to resume. Start a job with: volume 200k");
     if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait a few minutes, then send /resume again.");
@@ -171,10 +205,21 @@ async function command(text: string, host: string): Promise<void> {
     return work(host);
   }
   if (name === "/stop") {
+    const mj = await loadMakerJob();
+    if (mj?.active) {
+      await saveMakerJob({ ...mj, active: false, note: "stopped by user" });
+      await send("⏹ Stopping maker job after the current quote (up to 30 seconds)...");
+      if (!(await kv(["GET", LOCK_KEY]))) await send(makerSummary({ ...mj, active: false }));
+      return;
+    }
     const job = await loadJob();
     if (job) await saveJob({ ...job, active: false, note: "stopped by user" });
     await send(`⏹ Stopped.\n${statusText(job ? { ...job, active: false } : null)}`);
     return job ? send(await jobSummary({ ...job, active: false })) : undefined;
+  }
+  if (name === "/status") {
+    const mj = await loadMakerJob();
+    if (mj?.active) return send(`${makerStatus(mj)}\n\nBot lifetime volume (all jobs): ${(await totalVolume()).toFixed(0)}`);
   }
   if (name === "/status") return send(`${statusText(await loadJob())}\n\nBot lifetime volume (all jobs): ${(await totalVolume()).toFixed(0)}`);
   if (name === "/balance") return send(await balanceText());
@@ -222,7 +267,7 @@ async function command(text: string, host: string): Promise<void> {
     const result = await polyesterConnectRpc("claims.v1.ClaimsService/ClaimDailyReward", {});
     return send(`Claim: ${JSON.stringify(result).slice(0, 500)}`);
   }
-  return send("Commands:\n/volume <target> [usdt_floor]\n/stop\n/status\n/balance\n/claim\n/vip\n/fees\n/resume");
+  return send("Commands:\n/volume <target> [usdt_floor]\n/stop\n/status\n/balance\n/claim\n/vip\n/fees\n/resume\n/maker <target> [PAIR] [usd]\n/makertest");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
