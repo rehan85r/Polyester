@@ -4,6 +4,7 @@ import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
 import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
 import { parseIntent, type Intent } from "../src/nl.js";
+import { blinkCommand } from "../src/blink.js";
 import { aiParse, savePending, takePending } from "../src/ai.js";
 
 type VercelRequest = IncomingMessage & { body?: unknown };
@@ -161,6 +162,7 @@ async function command(text: string, host: string): Promise<void> {
     await send(`▶️ Start: ${target} volume target, ${mode === "sol" ? "SOL/USDT only" : "all USDT pairs"}, USDT floor ${minUsdt}`);
     return work(host);
   }
+  if (name === "/blink") return send(await blinkCommand(args));
   if (name === "/resume") {
     const job = await loadJob();
     if (!job || (job.doneVolume >= job.targetVolume && !job.holding)) return send("Nothing to resume. Start a job with: volume 200k");
@@ -218,7 +220,7 @@ async function command(text: string, host: string): Promise<void> {
     const result = await polyesterConnectRpc("claims.v1.ClaimsService/ClaimDailyReward", {});
     return send(`Claim: ${JSON.stringify(result).slice(0, 500)}`);
   }
-  return send("Commands:\n/volume <target> [usdt_floor]\n/stop\n/status\n/balance\n/claim\n/vip\n/resume");
+  return send("Commands:\n/volume <target> [usdt_floor]\n/stop\n/status\n/balance\n/claim\n/vip\n/resume\n/blink markets | price btc | balance");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
