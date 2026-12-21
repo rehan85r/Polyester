@@ -252,7 +252,11 @@ async function command(text: string, host: string): Promise<void> {
     const mj = await loadMakerJob();
     if (mj?.active) return send(`${makerStatus(mj)}\n\nBot lifetime volume (all jobs): ${(await totalVolume()).toFixed(0)}`);
   }
-  if (name === "/status") return send(`${statusText(await loadJob())}\n\nBot lifetime volume (all jobs): ${(await totalVolume()).toFixed(0)}`);
+  if (name === "/status") {
+    const sj = await loadJob();
+    if (!sj?.active) return send("🤖 Bot Not Running");
+    return send(`${statusText(sj)}\n\nBot lifetime volume (all jobs): ${(await totalVolume()).toFixed(0)}`);
+  }
   if (name === "/balance") return send(await balanceText());
   if (name === "/fees") {
     try { return send(await feesText()); } catch (e) { return send("Could not fetch fee rates: " + (e instanceof Error ? e.message : String(e))); }
