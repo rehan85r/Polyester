@@ -207,7 +207,10 @@ async function command(text: string, host: string): Promise<void> {
       return send("Use: /volume 3000000 [min_usdt_floor]");
     }
     await saveJob({ active: true, targetVolume: target, doneVolume: 0, legs: 0, minUsdt, mode, startedAt: new Date().toISOString(), startUsdt: toNumber(await balanceOf("USDT")) });
-    await send(`▶️ Start: ${target} volume target, ${mode === "sol" ? "SOL/USDT only" : "all USDT pairs"}, USDT floor ${minUsdt}`);
+    await send(`▶️ Market Order Start
+
+📊 Volume: ${shortNum(target)}
+📈 Order: Market Only`);
     return work(host);
   }
   if (name === "/resume") {
