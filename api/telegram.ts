@@ -4,7 +4,7 @@ import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
 import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
 import { feesText } from "../src/fees.js";
-import { loadMakerJob, saveMakerJob, runMakerChunk, makerTest, makerStatus, makerSummary, parseAmount, startMakerJob } from "../src/maker.js";
+import { loadMakerJob, saveMakerJob, runMakerChunk, makerTest, makerStatus, makerSummary, shortNum, parseAmount, startMakerJob } from "../src/maker.js";
 import { parseIntent, type Intent } from "../src/nl.js";
 import { aiParse, savePending, takePending } from "../src/ai.js";
 
@@ -192,7 +192,7 @@ async function command(text: string, host: string): Promise<void> {
     if ((await loadMakerJob())?.active) return send("A maker job is already running. Send /stop first.");
     if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait a few minutes and try again.");
     const mj = await startMakerJob(target, symbol, orderUsd);
-    await send(`▶️ Limit (maker) mode: target ${mj.target} volume, ${mj.auto ? "best pair each time" : mj.symbol}, ${mj.orderUsd > 0 ? "$" + mj.orderUsd + " per order" : "all available USDT per buy"}. Post-only orders (maker fee). Progress at 25/50/75%.`);
+    await send(`🏁 Limit Order Start\n\nVolume: ${shortNum(mj.target)}\nOrder: Post Only`);
     return work(host);
   }
   if (name === "/makertest") {
