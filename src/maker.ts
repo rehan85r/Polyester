@@ -278,6 +278,15 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
       break;
     }
 
+    // Below the pair's minimum order value: a leftover sell is dust we cannot sell, a buy means too little USDT.
+    const notionalMicro = (qty * price) / (10n ** BigInt(pair.baseQuantityScale) * 1000n);
+    if (notionalMicro < parseDec(pair.minNotionalQuote, 6)) {
+      if (side === "SELL") { job.holdScaled = "0"; job.phase = "BUY"; job.note = "small leftover token not sold (below minimum order value)"; continue; }
+      job.active = false;
+      job.note = "Not enough USDT for a minimum order.";
+      break;
+    }
+
     const clientId = `mk-${Date.now().toString(36)}-${seq++}`;
     job.openClientId = clientId;
     job.openSide = side;
@@ -338,7 +347,7 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
   if (!job.active) {
     await addTotalVolume(job.done).catch(() => undefined);
     await persist(job);
-    await notify(job.note?.startsWith("Stopped") || job.note?.startsWith("Order size") ? `⚠️ ${job.note}` : "⏹ Maker job finished.");
+    await notify(job.note?.startsWith("Stopped") || job.note?.startsWith("Order size") || job.note?.startsWith("Not enough") ? `⚠️ ${job.note}` : "⏹ Maker job finished.");
     await notify(makerSummary(job));
   } else {
     await persist(job);
