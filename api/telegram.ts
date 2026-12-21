@@ -37,8 +37,27 @@ async function send(text: string, buttons?: Button[]): Promise<void> {
 
 async function chain(host: string): Promise<void> {
   let lastError = "";
+  const qstashToken = process.env.QSTASH_TOKEN;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
+      if (qstashToken) {
+        // Upstash QStash calls us back from outside Vercel, so Vercel's self-call loop detection (HTTP 508) never triggers.
+        const base = (process.env.QSTASH_URL ?? "https://qstash.upstash.io").replace(/\/$/, "");
+        const response = await fetch(`${base}/v2/publish/https://${host}/api/telegram`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${qstashToken}`,
+            "Content-Type": "application/json",
+            "Upstash-Forward-x-chain-secret": process.env.TELEGRAM_WEBHOOK_SECRET ?? "",
+            "Upstash-Retries": "0"
+          },
+          body: JSON.stringify({ chain: true })
+        });
+        if (response.ok) return;
+        lastError = `QStash HTTP ${response.status}`;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        continue;
+      }
       const response = await fetch(`https://${host}/api/telegram`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-chain-secret": process.env.TELEGRAM_WEBHOOK_SECRET ?? "" },
@@ -124,6 +143,7 @@ async function answerCallback(id: string | undefined, text: string): Promise<voi
 
 async function command(text: string, host: string): Promise<void> {
   if (!text.trim().startsWith("/")) {
+    if (/^\s*resume\s*$/i.test(text)) return command("/resume", host);
     const lv = /^\s*(?:limit|maker)\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
     if (lv) return command(`/maker ${lv[1].replace(/\s+/g, "")} auto all`, host);
     const mv = /^\s*market\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
