@@ -196,7 +196,7 @@ function applyFill(job: MakerJob, pair: Pair, side: "BUY" | "SELL", order: Order
 
 const shortUsd = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}K` : `$${n.toFixed(0)}`);
 
-const shortNum = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : `${Math.round(n)}`);
+export const shortNum = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : `${Math.round(n)}`);
 
 async function usdtAvailable(): Promise<number> {
   const rows = await getPolyesterBalances();
@@ -352,11 +352,10 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
     job.openClientId = undefined;
     job.openSide = undefined;
 
-    const pct = job.done / job.target;
-    const reached = Math.min(3, Math.floor(pct * 4));
-    if (job.active && reached > (job.milestones ?? 0) && pct < 1) {
+    const reached = Math.min(3, Math.floor(job.fills / 25));
+    if (job.active && reached > (job.milestones ?? 0) && job.done < job.target) {
       job.milestones = reached;
-      await notify(`📈 ${reached * 25}% done: volume ${job.done.toFixed(0)} / ${job.target} (${job.fills} fills)`);
+      await notify(`📊 Volume Updates\n\nVolume: ${job.done.toFixed(0)}\nOrder Fills: ${reached * 25}`);
     }
     await persist(job);
   }
@@ -365,12 +364,13 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
   if (done && job.active) {
     job.active = false;
     job.note = "target reached";
-    await notify(`✅ Target reached: ${job.done.toFixed(0)} volume`);
+    await notify(`✅ Completed: Volume ${job.done.toFixed(0)}`);
   }
   if (!job.active) {
     await addTotalVolume(job.done).catch(() => undefined);
     await persist(job);
-    await notify(job.note?.startsWith("Stopped") || job.note?.startsWith("Order size") || job.note?.startsWith("Not enough") ? `⚠️ ${job.note}` : "⏹ Maker job finished.");
+    if (job.note?.startsWith("Stopped") || job.note?.startsWith("Order size") || job.note?.startsWith("Not enough")) await notify(`⚠️ ${job.note}`);
+    else if (job.note !== "target reached") await notify("⏹ Maker job finished.");
     await notify(await makerSummary(job));
   } else {
     await persist(job);
