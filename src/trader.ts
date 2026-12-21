@@ -197,20 +197,22 @@ function shortUsd(n: number): string {
 }
 
 /** Plain-text report of a finished or stopped job. */
+const kfmt = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : `${Math.round(n)}`);
+const elapsed = (job: Job) => `${Math.max(1, Math.round((Date.now() - new Date(job.startedAt).getTime()) / 60000))}m`;
+
 export async function jobSummary(job: Job): Promise<string> {
-  const minutes = Math.max(1, Math.round((Date.now() - new Date(job.startedAt).getTime()) / 60000));
   const lines = [
-    "📋 Your Polyester Summary",
+    "📋 Market Order Summary",
     "",
-    `Volume: ${shortUsd(job.doneVolume)}`,
-    `Swaps: ${job.legs}`,
-    `Time: ${minutes} Min`
+    `📊 Volume: ${kfmt(job.doneVolume)}`,
+    `🔃 Swap: ${job.legs}`,
+    `⏳ Time: ${elapsed(job)}`
   ];
   if (job.startUsdt !== undefined && !job.holding) {
     try {
       const now = toNumber(await balanceOf("USDT"));
-      lines.push(`Fee: $${Math.max(0, job.startUsdt - now).toFixed(2)} USDT`);
-      lines.push(`Balance: $${Math.round(job.startUsdt).toLocaleString("en-US")} → $${Math.round(now).toLocaleString("en-US")}`);
+      lines.push(`💵 Fees: $${Math.round(Math.max(0, job.startUsdt - now))}`);
+      lines.push(`💰 Balance: $${Math.round(now)}`);
     } catch { /* balance unavailable */ }
   } else if (job.holding) {
     lines.push(`Still holding: ${job.holding.amount} ${job.holding.symbol}`);
@@ -232,7 +234,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
       job.active = false;
       job.note = "target reached";
       await saveJob(job);
-      await notify(`✅ Target reached: volume ${job.doneVolume.toFixed(0)} / ${job.targetVolume} (${job.legs} swaps)`);
+      await notify(`✅ Completed: Volume ${kfmt(job.doneVolume)}`);
       await notify(await jobSummary(job));
       return job;
     }
@@ -311,11 +313,11 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
         job.legs += 1;
       }
       await saveJob(job);
-      const reached = Math.min(3, Math.floor((job.doneVolume / job.targetVolume) * 4));
+      const reached = Math.floor(job.legs / 25);
       if (reached > (job.milestones ?? 0) && job.doneVolume < job.targetVolume) {
         job.milestones = reached;
         await saveJob(job);
-        await notify(`📈 ${reached * 25}% done: volume ${job.doneVolume.toFixed(0)} / ${job.targetVolume} (${job.legs} swaps)`);
+        await notify(`🚨 Volume Update\n\n📊 Volume: ${kfmt(job.doneVolume)}\n🔃 Swap: ${reached * 25}\n⏳ Time: ${elapsed(job)}`);
       }
     } catch (error) {
       job.active = false;
