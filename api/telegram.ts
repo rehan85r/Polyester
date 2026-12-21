@@ -217,6 +217,7 @@ async function command(text: string, host: string): Promise<void> {
       return;
     }
     const job = await loadJob();
+    if (!job?.active && !(await kv(["GET", LOCK_KEY]))) return send("No job is running right now. Use /status to see the last job.");
     if (job) await saveJob({ ...job, active: false, note: "stopped by user" });
     await send(`⏹ Stopped.\n${statusText(job ? { ...job, active: false } : null)}`);
     return job ? send(await jobSummary({ ...job, active: false })) : undefined;

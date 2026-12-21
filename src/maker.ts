@@ -308,11 +308,12 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
         await sleep(500);
       } else {
         job.errors = (job.errors ?? 0) + 1;
-        if (/INSUFFICIENT_FUNDS|PERMISSION|FORBIDDEN|UNAUTHORIZED|SYMBOL|PAIR_/i.test(text) || job.errors >= 3) {
+        // Funds from a just-cancelled order can take a few seconds to free up, so insufficient funds is retried.
+        if (/PERMISSION|FORBIDDEN|UNAUTHORIZED|SYMBOL_|PAIR_/i.test(text) || job.errors >= 5) {
           job.active = false;
-          job.note = `Stopped: ${text.slice(0, 200)}`;
+          job.note = `Stopped: ${text.slice(0, 400)}`;
         } else {
-          await sleep(1_500);
+          await sleep(/INSUFFICIENT_FUNDS|Insufficient funds/i.test(text) ? 4_000 : 1_500);
         }
       }
     }
