@@ -196,6 +196,7 @@ function applyFill(job: MakerJob, pair: Pair, side: "BUY" | "SELL", order: Order
 
 const shortUsd = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}K` : `$${n.toFixed(0)}`);
 
+const minsSince = (iso: string) => Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 export const shortNum = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : `${Math.round(n)}`);
 
 async function usdtAvailable(): Promise<number> {
@@ -211,17 +212,17 @@ export async function makerSummary(job: MakerJob): Promise<string> {
   const lines = [
     "📋 Limit Order Summary",
     "",
-    `Volume: ${shortNum(job.done)}`,
-    `Filled Order: ${job.fills}`,
-    `Canceled Order: ${job.canceled ?? job.requotes}`,
-    `Time: ${mins} Min`
+    `📊 Volume: ${shortNum(job.done)}`,
+    `💲Order Filled: ${job.fills}`,
+    `⚠️ Canceled Order: ${job.canceled ?? job.requotes}`,
+    `⏳ Time: ${mins}m`
   ];
   if (!holding && end !== undefined && job.startUsdt !== undefined) {
     // Fees = price result minus the change in USDT: start + (proceeds - cost) - end.
     const fees = Math.max(0, job.startUsdt + (job.proceeds - job.cost) - end);
-    lines.push(`Fees: $${Math.round(fees)}`);
+    lines.push(`💵 Fees: $${Math.round(fees)}`);
   }
-  if (end !== undefined) lines.push(`Balance: $${Math.round(end)}`);
+  if (end !== undefined) lines.push(`💰 Balance: $${Math.round(end)}`);
   if (holding) lines.push("Still holding some token (check /balance).");
   return lines.join("\n");
 }
@@ -352,10 +353,10 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
     job.openClientId = undefined;
     job.openSide = undefined;
 
-    const reached = Math.min(3, Math.floor(job.fills / 25));
+    const reached = Math.floor(job.fills / 25);
     if (job.active && reached > (job.milestones ?? 0) && job.done < job.target) {
       job.milestones = reached;
-      await notify(`📊 Volume Updates\n\nVolume: ${job.done.toFixed(0)}\nOrder Fills: ${reached * 25}`);
+      await notify(`🚨 Volume Update\n\n📊 Volume: ${job.done.toFixed(0)}\n💲Order Filled: ${reached * 25}\n⏳ Time: ${minsSince(job.startedAt)}m`);
     }
     await persist(job);
   }
@@ -364,7 +365,7 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
   if (done && job.active) {
     job.active = false;
     job.note = "target reached";
-    await notify(`✅ Completed: Volume ${job.done.toFixed(0)}`);
+    await notify(`✅ Completed: Volume ${shortNum(job.done)}`);
   }
   if (!job.active) {
     await addTotalVolume(job.done).catch(() => undefined);
