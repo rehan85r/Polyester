@@ -1,4 +1,4 @@
-import { polyesterConnectRpc } from "./polyester-auth.js";
+import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
 import { kv, addTotalVolume } from "./trader.js";
 
 /**
@@ -28,6 +28,9 @@ export type MakerJob = {
   startedAt: string;
   milestones?: number;
   errors?: number;
+  /** Pick the tightest-spread USDT pair at the start of every buy; orderUsd 0 means use all available USDT. */
+  auto?: boolean;
+  lastSymbol?: string;
   note?: string;
   openClientId?: string;
   openSide?: "BUY" | "SELL";
@@ -60,12 +63,47 @@ function parseDec(value: string, scale: number): bigint {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-async function getPair(symbol: string): Promise<Pair> {
-  const cfg = await polyesterConnectRpc<{ pairs?: (Pair & { symbol: string })[] }>("marketdata.v1.MarketDataService/GetSpotConfig", {});
-  const pair = cfg.pairs?.find((p) => p.symbol === symbol);
+type NamedPair = Pair & { symbol: string; baseAsset?: string; quoteAsset?: string; maxLimitQtyBase?: string };
+
+async function getPairs(): Promise<NamedPair[]> {
+  const cfg = await polyesterConnectRpc<{ pairs?: NamedPair[] }>("marketdata.v1.MarketDataService/GetSpotConfig", {});
+  return cfg.pairs ?? [];
+}
+const tradable = (p: Pair) => !p.status || p.status === "PAIR_STATUS_ENABLED";
+
+async function getPair(symbol: string): Promise<NamedPair> {
+  const pair = (await getPairs()).find((p) => p.symbol === symbol);
   if (!pair) throw new Error(`Unknown pair ${symbol}`);
-  if (pair.status && pair.status !== "PAIR_STATUS_ENABLED" && !/POST_ONLY/.test(pair.status)) throw new Error(`${symbol} is not tradable (${pair.status})`);
+  if (!tradable(pair)) throw new Error(`${symbol} is not tradable (${pair.status})`);
   return pair;
+}
+
+/** Tightest spread among liquid, enabled USDT pairs (stable-stable excluded). Skips the pair just used when another is close. */
+async function pickPair(pairs: NamedPair[], last?: string): Promise<NamedPair | null> {
+  const candidates = pairs.filter((p) => tradable(p) && p.quoteAsset === "USDT" && p.baseAsset !== "USDC");
+  const scored = (
+    await Promise.all(
+      candidates.map(async (p) => {
+        try {
+          const r = await polyesterConnectRpc<{ available?: boolean; bids?: { priceTicks: string; qtyScaled: string }[]; asks?: { priceTicks: string; qtyScaled: string }[] }>(
+            "orderbook.v1.OrderbookService/GetOrderBook", { symbolId: p.symbolId, depth: "DEPTH_5" });
+          if (!r.available || !r.bids?.length || !r.asks?.length) return null;
+          const bid = BigInt(r.bids[0].priceTicks);
+          const ask = BigInt(r.asks[0].priceTicks);
+          const depthUsd = Math.min(usdOf(p, BigInt(r.bids[0].qtyScaled), bid), usdOf(p, BigInt(r.asks[0].qtyScaled), ask));
+          if (depthUsd < 150) return null;
+          return { pair: p, spreadBps: (Number(ask - bid) / Number(bid)) * 1e4 };
+        } catch { return null; }
+      })
+    )
+  ).filter((x): x is { pair: NamedPair; spreadBps: number } => !!x).sort((a, b) => a.spreadBps - b.spreadBps);
+  if (!scored.length) return null;
+  const best = scored[0];
+  if (best.pair.symbol === last) {
+    const alt = scored.find((x) => x.pair.symbol !== last && x.spreadBps <= best.spreadBps * 2 + 2);
+    if (alt) return alt.pair;
+  }
+  return best.pair;
 }
 
 async function topOfBook(pair: Pair): Promise<{ bid: bigint; ask: bigint } | null> {
@@ -156,7 +194,7 @@ export function makerSummary(job: MakerJob): string {
   return [
     "📋 Your Maker Summary",
     "",
-    `Pair: ${job.symbol}`,
+    `Pair: ${job.auto ? "best pair each time" : job.symbol}`,
     `Volume: ${shortUsd(job.done)}`,
     `Filled orders: ${job.fills}`,
     `Re-quotes (unfilled): ${job.requotes}`,
@@ -168,7 +206,7 @@ export function makerSummary(job: MakerJob): string {
 
 export function makerStatus(job: MakerJob | null): string {
   if (!job) return "No maker job has run yet.";
-  return `${job.active ? "🟢 Maker running" : "🔴 Maker stopped"}\nPair: ${job.symbol}\nVolume: ${job.done.toFixed(0)} / ${job.target}\nFilled orders: ${job.fills}\nPhase: ${job.phase}\nOrder size: $${job.orderUsd}${job.note ? `\nNote: ${job.note}` : ""}`;
+  return `${job.active ? "🟢 Maker running" : "🔴 Maker stopped"}\nPair: ${job.auto ? `auto (now ${job.symbol})` : job.symbol}\nVolume: ${job.done.toFixed(0)} / ${job.target}\nFilled orders: ${job.fills}\nPhase: ${job.phase}\nOrder size: ${job.orderUsd > 0 ? "$" + job.orderUsd : "all available USDT"}${job.note ? `\nNote: ${job.note}` : ""}`;
 }
 
 /** Saves the job without losing a /stop that arrived while a quote was in flight. */
@@ -185,7 +223,9 @@ async function persist(job: MakerJob): Promise<void> {
 export async function runMakerChunk(deadlineMs: number, notify: (text: string) => Promise<void>): Promise<MakerJob | null> {
   const job = await loadMakerJob();
   if (!job || !job.active) return job;
-  const pair = await getPair(job.symbol);
+  const pairs = await getPairs();
+  let pair = pairs.find((p) => p.symbol === job.symbol);
+  if (!pair) throw new Error(`Unknown pair ${job.symbol}`);
 
   // Reconcile an order that was open when a previous worker stopped.
   if (job.openClientId && job.openSide) {
@@ -205,16 +245,27 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
     const fresh = await loadMakerJob();
     if (!fresh?.active) { job.active = false; break; }
 
-    const top = await topOfBook(pair).catch(() => null);
-    if (!top) { await sleep(3_000); continue; }
-
     let side: "BUY" | "SELL" = job.phase;
     if (finishing) side = "SELL";
+    if (side === "BUY" && job.auto) {
+      const next = await pickPair(pairs, job.lastSymbol);
+      if (next) { pair = next; job.symbol = next.symbol; job.lastSymbol = next.symbol; }
+    }
+    const top = await topOfBook(pair).catch(() => null);
+    if (!top) { await sleep(3_000); continue; }
     let qty: bigint;
     let price: bigint;
     if (side === "BUY") {
       price = top.bid;
-      qty = qtyFor(pair, job.orderUsd, price);
+      let usd = job.orderUsd;
+      if (usd <= 0) {
+        // Use all available USDT, leaving room for the post-only fee reserve (about 0.1%).
+        const rows = await getPolyesterBalances();
+        usd = Math.floor((Number(rows.find((r) => r.symbol === "USDT")?.available ?? "0") / 1.002) * 100) / 100;
+      }
+      qty = qtyFor(pair, usd, price);
+      const cap = pair.maxLimitQtyBase ? parseDec(pair.maxLimitQtyBase, pair.baseQuantityScale) : 0n;
+      if (cap > 0n && qty > cap) qty = floorQty(pair, cap);
     } else {
       price = top.ask;
       qty = floorQty(pair, BigInt(job.holdScaled));
@@ -223,7 +274,7 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
     if (qty < minQty) {
       if (side === "SELL") { job.holdScaled = "0"; job.phase = "BUY"; continue; } // leftover dust
       job.active = false;
-      job.note = "Order size is below the pair minimum. Use a bigger size.";
+      job.note = job.orderUsd <= 0 ? "Not enough USDT available for a minimum order." : "Order size is below the pair minimum. Use a bigger size.";
       break;
     }
 
@@ -333,12 +384,17 @@ export function parseAmount(raw: string | undefined): number {
   return Number(m[1]) * (m[2].toLowerCase() === "m" ? 1e6 : m[2].toLowerCase() === "k" ? 1e3 : 1);
 }
 
-export async function startMakerJob(target: number, symbol: string, orderUsd: number): Promise<MakerJob> {
-  const pair = await getPair(symbol); // validates the pair before starting
-  const minNotional = Number(pair.minNotionalQuote) || 10;
-  if (orderUsd < minNotional * 1.1) throw new Error(`Order size must be at least $${(minNotional * 1.1).toFixed(0)} for ${symbol}.`);
+export async function startMakerJob(target: number, symbol: string | "AUTO", orderUsd: number): Promise<MakerJob> {
+  const auto = symbol === "AUTO";
+  const pairs = await getPairs();
+  const first = auto ? await pickPair(pairs) : pairs.find((p) => p.symbol === symbol);
+  if (!first) throw new Error(auto ? "No liquid USDT pair is available right now. Try again in a minute." : `Unknown pair ${symbol}`);
+  if (orderUsd > 0) {
+    const minNotional = Number(first.minNotionalQuote) || 10;
+    if (orderUsd < minNotional * 1.1) throw new Error(`Order size must be at least $${(minNotional * 1.1).toFixed(0)}.`);
+  }
   const job: MakerJob = {
-    active: true, symbol, target, done: 0, fills: 0, orderUsd, phase: "BUY", holdScaled: "0",
+    active: true, symbol: first.symbol, auto, lastSymbol: undefined, target, done: 0, fills: 0, orderUsd, phase: "BUY", holdScaled: "0",
     sellTries: 0, requotes: 0, fallbackSells: 0, cost: 0, proceeds: 0, startedAt: new Date().toISOString(), milestones: 0
   };
   await saveMakerJob(job);

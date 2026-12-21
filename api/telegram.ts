@@ -124,6 +124,10 @@ async function answerCallback(id: string | undefined, text: string): Promise<voi
 
 async function command(text: string, host: string): Promise<void> {
   if (!text.trim().startsWith("/")) {
+    const lv = /^\s*(?:limit|maker)\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
+    if (lv) return command(`/maker ${lv[1].replace(/\s+/g, "")} auto all`, host);
+    const mv = /^\s*market\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
+    if (mv) return command(`volume ${mv[1].replace(/\s+/g, "")}`, host);
     const intent = parseIntent(text, Object.keys(await assetMeta()));
     if (intent.kind === "swap") return runSwap(intent.amount, intent.from, intent.to);
     if (intent.kind === "volume") return command(`/volume ${intent.target}${/\bsol\b/i.test(text) ? " 100 sol" : ""}`, host);
@@ -159,16 +163,16 @@ async function command(text: string, host: string): Promise<void> {
   const name = raw.split("@")[0].toLowerCase();
   if (name === "/maker") {
     const target = parseAmount(args[0]);
-    const symbol = (args[1] ?? "BTC-USDT").toUpperCase();
-    const orderUsd = args[2] ? parseAmount(args[2]) : 500;
-    if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(orderUsd) || orderUsd <= 0) {
-      return send("Use: /maker 100k [PAIR] [order_usd]\nExample: /maker 100k BTC-USDT 500\nFirst run /makertest to check the API.");
+    const symbol = args[1] ? args[1].toUpperCase() : "AUTO";
+    const orderUsd = args[2] && args[2].toLowerCase() !== "all" ? parseAmount(args[2]) : 0;
+    if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(orderUsd) || orderUsd < 0) {
+      return send("Use: limit volume 500k\nor: /maker 100k [PAIR|auto] [order_usd|all]\nFirst run /makertest to check the API.");
     }
     if ((await loadJob())?.active) return send("A swap volume job is running. Send /stop first.");
     if ((await loadMakerJob())?.active) return send("A maker job is already running. Send /stop first.");
     if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait a few minutes and try again.");
     const mj = await startMakerJob(target, symbol, orderUsd);
-    await send(`▶️ Maker mode: target ${mj.target} volume on ${mj.symbol}, $${mj.orderUsd} per order. Post-only limit orders (maker fee). Progress at 25/50/75%.`);
+    await send(`▶️ Limit (maker) mode: target ${mj.target} volume, ${mj.auto ? "best pair each time" : mj.symbol}, ${mj.orderUsd > 0 ? "$" + mj.orderUsd + " per order" : "all available USDT per buy"}. Post-only orders (maker fee). Progress at 25/50/75%.`);
     return work(host);
   }
   if (name === "/makertest") {
@@ -267,7 +271,7 @@ async function command(text: string, host: string): Promise<void> {
     const result = await polyesterConnectRpc("claims.v1.ClaimsService/ClaimDailyReward", {});
     return send(`Claim: ${JSON.stringify(result).slice(0, 500)}`);
   }
-  return send("Commands:\n/volume <target> [usdt_floor]\n/stop\n/status\n/balance\n/claim\n/vip\n/fees\n/resume\n/maker <target> [PAIR] [usd]\n/makertest");
+  return send("Commands:\n/volume <target> [usdt_floor]\n/stop\n/status\n/balance\n/claim\n/vip\n/fees\n/resume\nlimit volume 500k  (maker)\nmarket volume 500k  (swap)\n/makertest");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
