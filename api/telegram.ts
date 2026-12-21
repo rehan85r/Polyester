@@ -126,7 +126,7 @@ async function runSwap(amount: number | "all", from: string, to: string): Promis
 
 async function execute(intent: Intent, host: string): Promise<void> {
   if (intent.kind === "swap") return runSwap(intent.amount, intent.from, intent.to);
-  if (intent.kind === "volume") return command(`/volume ${intent.target}${intent.solOnly ? " 100 sol" : ""}`, host);
+  if (intent.kind === "volume") return command(`/market ${intent.target}${intent.solOnly ? " 100 sol" : ""}`, host);
   if (intent.kind === "stop") return command("/stop", host);
   if (intent.kind === "status") return command("/status", host);
   if (intent.kind === "balance") return command("/balance", host);
@@ -148,12 +148,12 @@ async function command(text: string, host: string): Promise<void> {
   if (!text.trim().startsWith("/")) {
     if (/^\s*resume\s*$/i.test(text)) return command("/resume", host);
     const lv = /^\s*(?:limit|maker)\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
-    if (lv) return command(`/maker ${lv[1].replace(/\s+/g, "")} auto all`, host);
+    if (lv) return command(`/limit ${lv[1].replace(/\s+/g, "")} auto all`, host);
     const mv = /^\s*market\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
     if (mv) return command(`volume ${mv[1].replace(/\s+/g, "")}`, host);
     const intent = parseIntent(text, Object.keys(await assetMeta()));
     if (intent.kind === "swap") return runSwap(intent.amount, intent.from, intent.to);
-    if (intent.kind === "volume") return command(`/volume ${intent.target}${/\bsol\b/i.test(text) ? " 100 sol" : ""}`, host);
+    if (intent.kind === "volume") return command(`/market ${intent.target}${/\bsol\b/i.test(text) ? " 100 sol" : ""}`, host);
     if (intent.kind === "stop") return command("/stop", host);
     if (intent.kind === "status") return command("/status", host);
     if (intent.kind === "balance") return command("/balance", host);
@@ -184,12 +184,12 @@ async function command(text: string, host: string): Promise<void> {
   }
   const [raw, ...args] = text.trim().split(/\s+/);
   const name = raw.split("@")[0].toLowerCase();
-  if (name === "/maker") {
+  if (name === "/limit") {
     const target = parseAmount(args[0]);
     const symbol = args[1] ? args[1].toUpperCase() : "AUTO";
     const orderUsd = args[2] && args[2].toLowerCase() !== "all" ? parseAmount(args[2]) : 0;
     if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(orderUsd) || orderUsd < 0) {
-      return send("Use: limit volume 500k\nor: /maker 100k [PAIR|auto] [order_usd|all]\nFirst run /makertest to check the API.");
+      return send("Use: limit volume 500k\nor: /limit 100k [PAIR|auto] [order_usd|all]\nFirst run /limittest to check the API.");
     }
     if ((await loadJob())?.active) return send("A swap volume job is running. Send /stop first.");
     if ((await loadMakerJob())?.active) return send("A maker job is already running. Send /stop first.");
@@ -198,16 +198,16 @@ async function command(text: string, host: string): Promise<void> {
     await send(`▶️ Limit Order Start\n\n📊 Volume: ${shortNum(mj.target)}\n📈 Order: Post Only`);
     return work(host);
   }
-  if (name === "/makertest") {
+  if (name === "/limittest") {
     return send(await makerTest((args[0] ?? "BTC-USDT").toUpperCase()));
   }
-  if (name === "/volume") {
+  if (name === "/market") {
     if ((await loadMakerJob())?.active) return send("A maker job is running. Send /stop first.");
     const target = Number(args[0]);
     const mode = args.some((arg) => arg.toLowerCase() === "sol") ? "sol" : "all";
     const minUsdt = args[1] && !Number.isNaN(Number(args[1])) ? Number(args[1]) : 100;
     if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(minUsdt) || minUsdt < 0) {
-      return send("Use: /volume 3000000 [min_usdt_floor]");
+      return send("Use: /market 3000000 [min_usdt_floor]");
     }
     await saveJob({ active: true, targetVolume: target, doneVolume: 0, legs: 0, minUsdt, mode, startedAt: new Date().toISOString(), startUsdt: toNumber(await balanceOf("USDT")) });
     await send(`▶️ Market Order Start
@@ -221,7 +221,7 @@ async function command(text: string, host: string): Promise<void> {
     const sj = await loadJob();
     const makerNewer = !!mj && (!sj || new Date(mj.startedAt).getTime() > new Date(sj.startedAt).getTime());
     if (mj && makerNewer) {
-      if (mj.done >= mj.target && BigInt(mj.holdScaled) <= 0n) return send("Nothing to resume. Start a job with: /maker 100k");
+      if (mj.done >= mj.target && BigInt(mj.holdScaled) <= 0n) return send("Nothing to resume. Start a job with: /limit 100k");
       if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait a few minutes, then send /resume again.");
       await saveMakerJob({ ...mj, active: true, note: "resumed" });
       await send(`▶️ Resuming maker job: ${mj.done.toFixed(0)} / ${mj.target}`);
@@ -299,7 +299,7 @@ async function command(text: string, host: string): Promise<void> {
     const result = await polyesterConnectRpc("claims.v1.ClaimsService/ClaimDailyReward", {});
     return send(`Claim: ${JSON.stringify(result).slice(0, 500)}`);
   }
-  return send("Commands:\n/volume <target> [usdt_floor]\n/stop\n/status\n/balance\n/claim\n/vip\n/fees\n/resume\nlimit volume 500k  (maker)\nmarket volume 500k  (swap)\n/makertest");
+  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n/fees\n/resume\n/limittest\n\nOr type: limit volume 500k / market volume 500k");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
