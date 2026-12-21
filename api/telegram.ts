@@ -192,7 +192,7 @@ async function command(text: string, host: string): Promise<void> {
     if ((await loadMakerJob())?.active) return send("A maker job is already running. Send /stop first.");
     if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait a few minutes and try again.");
     const mj = await startMakerJob(target, symbol, orderUsd);
-    await send(`🏁 Limit Order Start\n\nVolume: ${shortNum(mj.target)}\nOrder: Post Only`);
+    await send(`▶️ Limit Order Start\n\n📊 Volume: ${shortNum(mj.target)}\n📈 Order: Post Only`);
     return work(host);
   }
   if (name === "/makertest") {
