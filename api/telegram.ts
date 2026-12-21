@@ -95,7 +95,10 @@ async function work(host: string): Promise<void> {
 async function balanceText(): Promise<string> {
   const rows = await getPolyesterBalances();
   const pick = (symbol: string) => rows.find((row) => row.symbol === symbol)?.available ?? "0";
-  return `USDT: ${pick("USDT")}\nSOL: ${pick("SOL")}`;
+  const fmt = (v: string) => Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const lines = ["Available Balance 💰", "", `USDT: $${Math.round(Number(pick("USDT"))).toLocaleString("en-US")}`];
+  if (Number(pick("SOL")) > 0) lines.push(`SOL: ${fmt(pick("SOL"))}`);
+  return lines.join("\n");
 }
 
 function statusText(job: Job | null): string {
