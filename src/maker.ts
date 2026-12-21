@@ -67,7 +67,14 @@ type NamedPair = Pair & { symbol: string; baseAsset?: string; quoteAsset?: strin
 
 async function getPairs(): Promise<NamedPair[]> {
   const cfg = await polyesterConnectRpc<{ pairs?: NamedPair[] }>("marketdata.v1.MarketDataService/GetSpotConfig", {});
-  return cfg.pairs ?? [];
+  // ConnectRPC JSON omits zero values, so a pair whose base asset has 0 decimals arrives without baseQuantityScale.
+  return (cfg.pairs ?? []).map((p) => ({
+    ...p,
+    baseQuantityScale: Number(p.baseQuantityScale ?? 0),
+    stepSize: p.stepSize ?? "1",
+    minQtyBase: p.minQtyBase ?? "0",
+    minNotionalQuote: p.minNotionalQuote ?? "0"
+  }));
 }
 const tradable = (p: Pair) => !p.status || p.status === "PAIR_STATUS_ENABLED";
 
