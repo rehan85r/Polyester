@@ -213,8 +213,8 @@ export async function makerSummary(job: MakerJob): Promise<string> {
     "📋 Limit Order Summary",
     "",
     `📊 Volume: ${shortNum(job.done)}`,
-    `💲Order Filled: ${job.fills}`,
-    `⚠️ Canceled Order: ${job.canceled ?? job.requotes}`,
+    `💲Filled Orders: ${job.fills}`,
+    `⚠️ Canceled Orders: ${job.canceled ?? job.requotes}`,
     `⏳ Time: ${mins}m`
   ];
   if (!holding && end !== undefined && job.startUsdt !== undefined) {
@@ -233,8 +233,8 @@ export function makerStatus(job: MakerJob | null, lifetime?: number): string {
     `${job.active ? "🟢 Limit Order Running" : "🔴 Limit Order Stopped"}`,
     "",
     `📊 Volume: ${job.done.toFixed(0)} / ${job.target}`,
-    `✅ Filled Order: ${job.fills}`,
-    `⚠️ Canceled Order: ${job.canceled ?? job.requotes}`,
+    `✅ Filled Orders: ${job.fills}`,
+    `⚠️ Canceled Orders: ${job.canceled ?? job.requotes}`,
     `⏳ Time: ${minsSince(job.startedAt)}m`
   ];
   if (lifetime !== undefined) lines.push(`🤖 Bot Lifetime Volume: $${shortNum(lifetime)}`);
@@ -366,7 +366,7 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
     const reached = Math.floor(job.fills / 25);
     if (job.active && reached > (job.milestones ?? 0) && job.done < job.target) {
       job.milestones = reached;
-      await notify(`🚨 Volume Update\n\n📊 Volume: ${job.done.toFixed(0)}\n💲Order Filled: ${reached * 25}\n⏳ Time: ${minsSince(job.startedAt)}m`);
+      await notify(`🚨 Volume Update\n\n📊 Volume: ${job.done.toFixed(0)}\n💲Filled Orders: ${reached * 25}\n⏳ Time: ${minsSince(job.startedAt)}m`);
     }
     await persist(job);
   }
