@@ -234,8 +234,8 @@ async function command(text: string, host: string): Promise<void> {
     const mj = await loadMakerJob();
     if (mj?.active) {
       await saveMakerJob({ ...mj, active: false, note: "stopped by user" });
-      await send("⏹ Stopping maker job after the current quote (up to 30 seconds)...");
-      if (!(await kv(["GET", LOCK_KEY]))) await send(await makerSummary({ ...mj, active: false }));
+      // A running worker sends the one final message itself; answer here only when there is none.
+      if (!(await kv(["GET", LOCK_KEY]))) await send(await makerSummary({ ...mj, active: false, note: "stopped by user" }));
       return;
     }
     const job = await loadJob();
