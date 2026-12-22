@@ -207,21 +207,22 @@ async function usdtAvailable(): Promise<number> {
 export async function makerSummary(job: MakerJob): Promise<string> {
   const mins = Math.max(1, Math.round((Date.now() - new Date(job.startedAt).getTime()) / 60000));
   const holding = BigInt(job.holdScaled) > 0n;
+  const completed = job.note === "target reached";
   let end: number | undefined;
   try { end = await usdtAvailable(); } catch { /* balance is optional */ }
   const lines = [
-    "📋 Limit Order Summary",
+    ...(completed ? ["✅ Limit Orders Completed", "", "📋 Trading Summary"] : ["📋 Limit Order Summary"]),
     "",
     `📊 Volume: ${shortNum(job.done)}`,
-    `💲Filled Orders: ${job.fills}`,
-    `⚠️ Canceled Orders: ${job.canceled ?? job.requotes}`,
-    `⏳ Time: ${mins}m`
+    `✅ Filled Orders: ${job.fills}`,
+    `⚠️ Canceled Orders: ${job.canceled ?? job.requotes}`
   ];
   if (!holding && end !== undefined && job.startUsdt !== undefined) {
     // Fees = price result minus the change in USDT: start + (proceeds - cost) - end.
     const fees = Math.max(0, job.startUsdt + (job.proceeds - job.cost) - end);
     lines.push(`💵 Fees: $${Math.round(fees)}`);
   }
+  lines.push(`⏳ Time: ${mins}m`);
   if (end !== undefined) lines.push(`💰 Balance: $${Math.round(end)}`);
   if (holding) lines.push("Still holding some token (check /balance).");
   return lines.join("\n");
@@ -382,7 +383,6 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
   if (done && job.active) {
     job.active = false;
     job.note = "target reached";
-    await notify(`✅ Completed: Volume ${shortNum(job.done)}`);
   }
   if (!job.active) {
     await addTotalVolume(job.done).catch(() => undefined);
