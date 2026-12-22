@@ -3,7 +3,6 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
 import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
-import { feesText } from "../src/fees.js";
 import { loadMakerJob, saveMakerJob, runMakerChunk, makerTest, makerStatus, makerSummary, shortNum, parseAmount, startMakerJob } from "../src/maker.js";
 import { parseIntent, type Intent } from "../src/nl.js";
 import { aiParse, savePending, takePending } from "../src/ai.js";
@@ -258,9 +257,6 @@ async function command(text: string, host: string): Promise<void> {
     return send(`${statusText(sj)}\n\nBot lifetime volume (all jobs): ${(await totalVolume()).toFixed(0)}`);
   }
   if (name === "/balance") return send(await balanceText());
-  if (name === "/fees") {
-    try { return send(await feesText()); } catch (e) { return send("Could not fetch fee rates: " + (e instanceof Error ? e.message : String(e))); }
-  }
   if (name === "/vip") {
     try {
       const r = await polyesterConnectRpc<Record<string, unknown>>("vip.v1.VIPService/GetVIPStatus", {});
@@ -299,7 +295,7 @@ async function command(text: string, host: string): Promise<void> {
     const result = await polyesterConnectRpc("claims.v1.ClaimsService/ClaimDailyReward", {});
     return send(`Claim: ${JSON.stringify(result).slice(0, 500)}`);
   }
-  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n/fees\n/resume\n/limittest\n\nOr type: limit volume 500k / market volume 500k");
+  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n/resume\n/limittest\n\nOr type: limit volume 500k / market volume 500k");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
