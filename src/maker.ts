@@ -211,7 +211,7 @@ export async function makerSummary(job: MakerJob): Promise<string> {
   let end: number | undefined;
   try { end = await usdtAvailable(); } catch { /* balance is optional */ }
   const lines = [
-    ...(completed ? ["✅ Limit Order Completed", "", "📋 Trading Summary"] : ["🔴 Limit Order Stop", "", "📋 Trading Summary"]),
+    ...(completed ? ["✅ Limit Order Completed", "", "📋 Trading Summary"] : ["🔴 Limit Order Stopped", "", "📋 Trading Summary"]),
     "",
     `📊 Volume: ${shortNum(job.done)}`,
     `✅ Filled Orders: ${job.fills}`,
