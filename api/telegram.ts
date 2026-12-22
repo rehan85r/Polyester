@@ -246,7 +246,7 @@ async function command(text: string, host: string): Promise<void> {
   }
   if (name === "/status") {
     const mj = await loadMakerJob();
-    if (mj?.active) return send(`${makerStatus(mj)}\n\nBot lifetime volume (all jobs): ${(await totalVolume()).toFixed(0)}`);
+    if (mj?.active) return send(makerStatus(mj, await totalVolume()));
   }
   if (name === "/status") {
     const sj = await loadJob();

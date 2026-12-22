@@ -227,9 +227,19 @@ export async function makerSummary(job: MakerJob): Promise<string> {
   return lines.join("\n");
 }
 
-export function makerStatus(job: MakerJob | null): string {
+export function makerStatus(job: MakerJob | null, lifetime?: number): string {
   if (!job) return "No maker job has run yet.";
-  return `${job.active ? "🟢 Maker running" : "🔴 Maker stopped"}\nPair: ${job.auto ? `auto (now ${job.symbol})` : job.symbol}\nVolume: ${job.done.toFixed(0)} / ${job.target}\nFilled orders: ${job.fills}\nPhase: ${job.phase}\nOrder size: ${job.orderUsd > 0 ? "$" + job.orderUsd : "all available USDT"}${job.note ? `\nNote: ${job.note}` : ""}`;
+  const lines = [
+    `${job.active ? "🟢 Limit Order Running" : "🔴 Limit Order Stopped"}`,
+    "",
+    `📊 Volume: ${job.done.toFixed(0)} / ${job.target}`,
+    `✅ Filled Order: ${job.fills}`,
+    `⚠️ Canceled Order: ${job.canceled ?? job.requotes}`,
+    `⏳ Time: ${minsSince(job.startedAt)}m`
+  ];
+  if (lifetime !== undefined) lines.push(`🤖 Bot Lifetime Volume: $${shortNum(lifetime)}`);
+  if (job.note) lines.push(`Note: ${job.note}`);
+  return lines.join("\n");
 }
 
 /** Saves the job without losing a /stop that arrived while a quote was in flight. */
