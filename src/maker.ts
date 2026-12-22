@@ -266,7 +266,7 @@ async function persist(job: MakerJob): Promise<void> {
   await saveMakerJob(job);
 }
 
-/** On a user stop: cancels any open order, then market-sells the held token so the funds end up in USDT. */
+/** When a job ends early (stop or error): cancels any open order, then market-sells the held token so the funds end up in USDT. */
 export async function sellOnStop(job: MakerJob): Promise<void> {
   try {
     const pair = (await getPairs()).find((p) => p.symbol === job.symbol);
@@ -436,7 +436,7 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
   }
   if (!job.active) {
     await persist(job); // picks up a /stop that arrived, including its note
-    if (job.note === "stopped by user") await sellOnStop(job);
+    if (job.note !== "target reached") await sellOnStop(job);
     await addTotalVolume(job.done).catch(() => undefined);
     await persist(job);
     await notify(await makerSummary(job));

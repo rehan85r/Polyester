@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
-import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
+import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, sellHolding, addTotalVolume, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
 import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, sellOnStop, shortNum, parseAmount, startMakerJob } from "../src/maker.js";
 import { parseIntent, type Intent } from "../src/nl.js";
 import { aiParse, savePending, takePending } from "../src/ai.js";
@@ -69,7 +69,51 @@ async function chain(host: string): Promise<void> {
     }
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  await send(`⚠️ Could not continue the job (${lastError}). Send /resume.`);
+  await endIdleJobs(`Could not continue the job (${lastError}).`);
+}
+
+// Set while one chunk hands over to the next, when no worker holds the lock.
+const CHAIN_KEY = "polyester:trader:chaining";
+const markChaining = () => kv(["SET", CHAIN_KEY, "1", "EX", "120"]);
+const workerAlive = async () => !!(await kv(["GET", LOCK_KEY])) || !!(await kv(["GET", CHAIN_KEY]));
+
+/** Ends whatever job is still marked active. A job that stopped for any reason is over and is never resumed. */
+async function endJobs(reason: string): Promise<void> {
+  await kv(["DEL", CHAIN_KEY]).catch(() => undefined);
+  const mj = await loadMakerJob();
+  if (mj?.active) {
+    const ended = { ...mj, active: false, note: reason };
+    await saveMakerJob(ended);
+    await sellOnStop(ended);
+    await addTotalVolume(ended.done).catch(() => undefined);
+    await saveMakerJob(ended);
+    await send(await makerSummary(ended));
+  }
+  const job = await loadJob();
+  if (job?.active) {
+    const ended = { ...job, active: false, note: reason };
+    await saveJob(ended);
+    await sellHolding(ended);
+    await saveJob(ended);
+    await send(reason === "stopped by user" ? await jobSummary(ended) : `⚠️ ${reason}\n\n${await jobSummary(ended)}`);
+  }
+}
+
+/** Ends jobs under the worker lock. Returns false if a worker is running, which then finishes the job itself. */
+async function endIdleJobs(reason: string): Promise<boolean> {
+  if ((await kv(["SET", LOCK_KEY, String(Date.now()), "NX", "EX", "300"])) !== "OK") return false;
+  try {
+    await endJobs(reason);
+  } finally {
+    await kv(["DEL", LOCK_KEY]).catch(() => undefined);
+  }
+  return true;
+}
+
+/** A job marked active with no worker behind it has died (crash or timeout): close it. */
+async function closeDeadJobs(): Promise<void> {
+  if (await workerAlive()) return;
+  if ((await loadMakerJob())?.active || (await loadJob())?.active) await endIdleJobs("The bot stopped unexpectedly.");
 }
 
 async function work(host: string): Promise<void> {
@@ -79,12 +123,16 @@ async function work(host: string): Promise<void> {
   let active = false;
   setHardDeadline(Date.now() + 285_000);
   try {
+    await kv(["DEL", CHAIN_KEY]);
     const maker = await loadMakerJob();
     if (maker?.active) {
       active = !!(await runMakerChunk(Date.now() + CHUNK_MS, send))?.active;
     } else {
       active = !!(await runChunk(Date.now() + CHUNK_MS, send))?.active;
     }
+    if (active) await markChaining();
+  } catch (error) {
+    await endJobs(`Error: ${(error instanceof Error ? error.message : String(error)).slice(0, 300)}`);
   } finally {
     await kv(["DEL", LOCK_KEY]).catch(() => undefined);
   }
@@ -145,7 +193,6 @@ async function answerCallback(id: string | undefined, text: string): Promise<voi
 
 async function command(text: string, host: string): Promise<void> {
   if (!text.trim().startsWith("/")) {
-    if (/^\s*resume\s*$/i.test(text)) return command("/resume", host);
     const lv = /^\s*(?:limit|maker)\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
     if (lv) return command(`/limit ${lv[1].replace(/\s+/g, "")} auto all`, host);
     const mv = /^\s*market\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
@@ -183,6 +230,7 @@ async function command(text: string, host: string): Promise<void> {
   }
   const [raw, ...args] = text.trim().split(/\s+/);
   const name = raw.split("@")[0].toLowerCase();
+  if (name === "/limit" || name === "/market" || name === "/status") await closeDeadJobs();
   if (name === "/limit") {
     const target = parseAmount(args[0]);
     const symbol = args[1] ? args[1].toUpperCase() : "AUTO";
@@ -194,11 +242,12 @@ async function command(text: string, host: string): Promise<void> {
     if ((await loadMakerJob())?.active) return send("A maker job is already running. Send /stop first.");
     if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait a few minutes and try again.");
     const mj = await startMakerJob(target, symbol, orderUsd);
+    await markChaining();
     await send(`▶️ Limit Order Start\n\n📊 Volume: ${shortNum(mj.target)}\n📈 Order: Post Only`);
     return work(host);
   }
   if (name === "/market") {
-    if ((await loadMakerJob())?.active) return send("A maker job is running. Send /stop first.");
+    if ((await loadMakerJob())?.active || (await loadJob())?.active) return send("A job is already running. Send /stop first.");
     const target = Number(args[0]);
     const mode = args.some((arg) => arg.toLowerCase() === "sol") ? "sol" : "all";
     const minUsdt = args[1] && !Number.isNaN(Number(args[1])) ? Number(args[1]) : 100;
@@ -206,52 +255,29 @@ async function command(text: string, host: string): Promise<void> {
       return send("Use: /market 3000000 [min_usdt_floor]");
     }
     await saveJob({ active: true, targetVolume: target, doneVolume: 0, legs: 0, minUsdt, mode, startedAt: new Date().toISOString(), startUsdt: toNumber(await balanceOf("USDT")) });
+    await markChaining();
     await send(`▶️ Market Order Start
 
 📊 Volume: ${shortNum(target)}
 📈 Order: Market Only`);
     return work(host);
   }
-  if (name === "/resume") {
-    const mj = await loadMakerJob();
-    const sj = await loadJob();
-    const makerNewer = !!mj && (!sj || new Date(mj.startedAt).getTime() > new Date(sj.startedAt).getTime());
-    if (mj && makerNewer) {
-      if (mj.done >= mj.target && BigInt(mj.holdScaled) <= 0n) return send("Nothing to resume. Start a job with: /limit 100k");
-      if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait a few minutes, then send /resume again.");
-      await saveMakerJob({ ...mj, active: true, note: "resumed" });
-      await send(`▶️ Resuming maker job: ${mj.done.toFixed(0)} / ${mj.target}`);
-      return work(host);
-    }
-    const job = await loadJob();
-    if (!job || (job.doneVolume >= job.targetVolume && !job.holding)) return send("Nothing to resume. Start a job with: volume 200k");
-    if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait a few minutes, then send /resume again.");
-    await saveJob({ ...job, active: true, note: "resumed" });
-    await send(`▶️ Resuming: ${job.doneVolume.toFixed(0)} / ${job.targetVolume}${job.holding ? `, holding ${job.holding.amount} ${job.holding.symbol}` : ""}`);
-    return work(host);
-  }
   if (name === "/stop") {
     const mj = await loadMakerJob();
-    if (mj?.active) {
-      await saveMakerJob({ ...mj, active: false, note: "stopped by user" });
-      // A running worker sends the one final message itself; answer here only when there is none.
-      if ((await kv(["SET", LOCK_KEY, String(Date.now()), "NX", "EX", "300"])) === "OK") {
-        const stopped = { ...mj, active: false, note: "stopped by user" };
-        try {
-          await sellOnStop(stopped);
-          await saveMakerJob(stopped);
-          await send(await makerSummary(stopped));
-        } finally {
-          await kv(["DEL", LOCK_KEY]).catch(() => undefined);
-        }
-      }
-      return;
-    }
     const job = await loadJob();
-    if (!job?.active && !(await kv(["GET", LOCK_KEY]))) return send("No job is running right now. Use /status to see the last job.");
-    if (job) await saveJob({ ...job, active: false, note: "stopped by user" });
-    await send(`⏹ Stopped.\n${statusText(job ? { ...job, active: false } : null)}`);
-    return job ? send(await jobSummary({ ...job, active: false })) : undefined;
+    if (mj?.active) await saveMakerJob({ ...mj, active: false, note: "stopped by user" });
+    else if (job?.active) await saveJob({ ...job, active: false, note: "stopped by user" });
+    else return send("🤖 Bot Not Running");
+    // A running worker sends the one final message itself; finish here only when there is none.
+    if ((await kv(["SET", LOCK_KEY, String(Date.now()), "NX", "EX", "300"])) !== "OK") return;
+    try {
+      if (mj?.active) await saveMakerJob({ ...mj, active: true });
+      else if (job?.active) await saveJob({ ...job, active: true });
+      await endJobs("stopped by user");
+    } finally {
+      await kv(["DEL", LOCK_KEY]).catch(() => undefined);
+    }
+    return;
   }
   if (name === "/status") {
     const mj = await loadMakerJob();
@@ -286,7 +312,7 @@ async function command(text: string, host: string): Promise<void> {
     const result = await polyesterConnectRpc("claims.v1.ClaimsService/ClaimDailyReward", {});
     return send(`Claim: ${JSON.stringify(result).slice(0, 500)}`);
   }
-  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n/resume\n\nOr type: limit volume 500k / market volume 500k");
+  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n\nOr type: limit volume 500k / market volume 500k");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
