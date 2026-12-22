@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
 import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
-import { loadMakerJob, saveMakerJob, runMakerChunk, makerTest, makerStatus, makerSummary, shortNum, parseAmount, startMakerJob } from "../src/maker.js";
+import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, shortNum, parseAmount, startMakerJob } from "../src/maker.js";
 import { parseIntent, type Intent } from "../src/nl.js";
 import { aiParse, savePending, takePending } from "../src/ai.js";
 
@@ -188,7 +188,7 @@ async function command(text: string, host: string): Promise<void> {
     const symbol = args[1] ? args[1].toUpperCase() : "AUTO";
     const orderUsd = args[2] && args[2].toLowerCase() !== "all" ? parseAmount(args[2]) : 0;
     if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(orderUsd) || orderUsd < 0) {
-      return send("Use: limit volume 500k\nor: /limit 100k [PAIR|auto] [order_usd|all]\nFirst run /limittest to check the API.");
+      return send("Use: limit volume 500k\nor: /limit 100k [PAIR|auto] [order_usd|all]");
     }
     if ((await loadJob())?.active) return send("A swap volume job is running. Send /stop first.");
     if ((await loadMakerJob())?.active) return send("A maker job is already running. Send /stop first.");
@@ -196,9 +196,6 @@ async function command(text: string, host: string): Promise<void> {
     const mj = await startMakerJob(target, symbol, orderUsd);
     await send(`▶️ Limit Order Start\n\n📊 Volume: ${shortNum(mj.target)}\n📈 Order: Post Only`);
     return work(host);
-  }
-  if (name === "/limittest") {
-    return send(await makerTest((args[0] ?? "BTC-USDT").toUpperCase()));
   }
   if (name === "/market") {
     if ((await loadMakerJob())?.active) return send("A maker job is running. Send /stop first.");
@@ -276,26 +273,11 @@ async function command(text: string, host: string): Promise<void> {
       return send(`⚠️ VIP status error: ${error instanceof Error ? error.message : error}`);
     }
   }
-  if (name === "/cancelswap") {
-    const key = text.trim().split(/\s+/)[1];
-    if (!key) return send("Use: /cancelswap <swap key>, e.g. /cancelswap tg-1797483932645-4-b");
-    try {
-      const got = await polyesterConnectRpc<{ swap?: Record<string, unknown> }>("swap.v1.SwapService/GetSwap", { idempotencyKey: key });
-      const sw = got.swap ?? {};
-      const id = sw.swapId ?? sw.id;
-      if (sw.isTerminal) return send(`Swap ${key} has already finished: ${sw.status}`);
-      if (!id) return send(`Swap id not found. Raw: ${JSON.stringify(got).slice(0, 600)}`);
-      const res = await polyesterConnectRpc<{ swap?: Record<string, unknown> }>("swap.v1.SwapService/CancelSwap", { swapId: id });
-      return send(`🛑 Cancel sent. Status: ${res.swap?.status ?? "?"}\n${JSON.stringify(res).slice(0, 500)}`);
-    } catch (error) {
-      return send(`⚠️ Cancel error: ${error instanceof Error ? error.message : error}`);
-    }
-  }
   if (name === "/claim") {
     const result = await polyesterConnectRpc("claims.v1.ClaimsService/ClaimDailyReward", {});
     return send(`Claim: ${JSON.stringify(result).slice(0, 500)}`);
   }
-  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n/resume\n/limittest\n\nOr type: limit volume 500k / market volume 500k");
+  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n/resume\n\nOr type: limit volume 500k / market volume 500k");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
