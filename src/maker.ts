@@ -379,39 +379,6 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
   return job;
 }
 
-/** Safe API check: one far-from-market post-only buy for the minimum size, read back, cancel. It cannot fill. */
-export async function makerTest(symbol: string): Promise<string> {
-  const pair = await getPair(symbol);
-  const top = await topOfBook(pair);
-  if (!top) return "Order book is not available right now. Try again in a minute.";
-  const tick = parseDec(pair.tickSize, 9);
-  let price = (top.bid * 90n) / 100n;
-  if (tick > 0n) price -= price % tick;
-  const minNotional = Number(pair.minNotionalQuote) || 10;
-  const qty = qtyFor(pair, minNotional * 1.2, price);
-  const clientId = `mk-test-${Date.now().toString(36)}`;
-  const lines = [`Pair ${symbol} (id ${pair.symbolId}), best bid ${(Number(top.bid) / 1e9).toFixed(4)}`];
-  try {
-    await create(pair, "BUY", qty, { limit: price }, clientId);
-    lines.push("✅ Post-only order placed (10% below the market, cannot fill).");
-    await sleep(1_500);
-    const order = await readOrder(clientId).catch((e) => { lines.push("Read failed: " + errText(e).slice(0, 150)); return undefined; });
-    if (order) lines.push(`✅ Read back: status ${order.status}`);
-  } catch (e) {
-    lines.push("❌ Place failed: " + errText(e).slice(0, 400));
-    return lines.join("\n");
-  }
-  try {
-    await cancel(pair, clientId);
-    await sleep(1_500);
-    const order = await readOrder(clientId).catch(() => undefined);
-    lines.push(`✅ Cancel sent (status ${order?.status ?? "unknown"}).`);
-  } catch (e) {
-    lines.push("❌ Cancel failed: " + errText(e).slice(0, 300) + "\nCancel it manually in the Polyester app (Open Orders).");
-  }
-  return lines.join("\n");
-}
-
 export function parseAmount(raw: string | undefined): number {
   const m = /^(\d+(?:\.\d+)?)([kKmM]?)$/.exec(String(raw ?? "").replace(/,/g, ""));
   if (!m) return NaN;
