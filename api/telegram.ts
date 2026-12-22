@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
 import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
-import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, shortNum, parseAmount, startMakerJob } from "../src/maker.js";
+import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, sellOnStop, shortNum, parseAmount, startMakerJob } from "../src/maker.js";
 import { parseIntent, type Intent } from "../src/nl.js";
 import { aiParse, savePending, takePending } from "../src/ai.js";
 
@@ -235,7 +235,16 @@ async function command(text: string, host: string): Promise<void> {
     if (mj?.active) {
       await saveMakerJob({ ...mj, active: false, note: "stopped by user" });
       // A running worker sends the one final message itself; answer here only when there is none.
-      if (!(await kv(["GET", LOCK_KEY]))) await send(await makerSummary({ ...mj, active: false, note: "stopped by user" }));
+      if ((await kv(["SET", LOCK_KEY, String(Date.now()), "NX", "EX", "300"])) === "OK") {
+        const stopped = { ...mj, active: false, note: "stopped by user" };
+        try {
+          await sellOnStop(stopped);
+          await saveMakerJob(stopped);
+          await send(await makerSummary(stopped));
+        } finally {
+          await kv(["DEL", LOCK_KEY]).catch(() => undefined);
+        }
+      }
       return;
     }
     const job = await loadJob();

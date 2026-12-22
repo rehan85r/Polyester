@@ -266,6 +266,43 @@ async function persist(job: MakerJob): Promise<void> {
   await saveMakerJob(job);
 }
 
+/** On a user stop: cancels any open order, then market-sells the held token so the funds end up in USDT. */
+export async function sellOnStop(job: MakerJob): Promise<void> {
+  try {
+    const pair = (await getPairs()).find((p) => p.symbol === job.symbol);
+    if (!pair) return;
+    if (job.openClientId && job.openSide) {
+      await cancel(pair, job.openClientId);
+      await sleep(1_500);
+      applyFill(job, pair, job.openSide, await readOrder(job.openClientId));
+      job.openClientId = undefined;
+      job.openSide = undefined;
+    }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const qty = floorQty(pair, BigInt(job.holdScaled));
+      if (qty <= 0n || qty < parseDec(pair.minQtyBase, pair.baseQuantityScale)) break;
+      try {
+        const clientId = `mk-stop-${Date.now().toString(36)}-${attempt}`;
+        await create(pair, "SELL", qty, { marketBps: attempt === 0 ? 50 : 100 }, clientId);
+        let order: Order | undefined;
+        for (let i = 0; i < 5 && !terminal(order); i++) {
+          await sleep(1_200);
+          order = await readOrder(clientId).catch(() => undefined);
+        }
+        applyFill(job, pair, "SELL", order);
+      } catch {
+        // Funds from the cancelled order can take a few seconds to free up, or the value is below the minimum.
+        await sleep(3_000);
+      }
+    }
+    // Anything below one minimum order is dust that cannot be sold.
+    if (BigInt(job.holdScaled) < parseDec(pair.minQtyBase, pair.baseQuantityScale) || BigInt(job.holdScaled) <= 0n) {
+      job.holdScaled = "0";
+      job.phase = "BUY";
+    }
+  } catch { /* the summary reports anything still held */ }
+}
+
 /** Runs quote cycles until the chunk deadline. Always leaves no resting order behind. */
 export async function runMakerChunk(deadlineMs: number, notify: (text: string) => Promise<void>): Promise<MakerJob | null> {
   const job = await loadMakerJob();
@@ -398,6 +435,8 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
     job.note = "target reached";
   }
   if (!job.active) {
+    await persist(job); // picks up a /stop that arrived, including its note
+    if (job.note === "stopped by user") await sellOnStop(job);
     await addTotalVolume(job.done).catch(() => undefined);
     await persist(job);
     await notify(await makerSummary(job));
