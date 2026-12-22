@@ -228,16 +228,27 @@ export async function makerSummary(job: MakerJob): Promise<string> {
   return lines.join("\n");
 }
 
-export function makerStatus(job: MakerJob | null, lifetime?: number): string {
+/** Running fee estimate: start USDT + (proceeds - cost) - current USDT. Undefined if the balance is unavailable. */
+async function runningFees(job: MakerJob): Promise<number | undefined> {
+  if (job.startUsdt === undefined) return undefined;
+  try {
+    const nowUsdt = await usdtAvailable();
+    return Math.max(0, job.startUsdt + (job.proceeds - job.cost) - nowUsdt);
+  } catch { return undefined; }
+}
+
+export async function makerStatus(job: MakerJob | null, lifetime?: number): Promise<string> {
   if (!job) return "No maker job has run yet.";
   const lines = [
     `${job.active ? "🟢 Limit Order Running" : "🔴 Limit Order Stopped"}`,
     "",
     `📊 Volume: ${job.done.toFixed(0)} / ${job.target}`,
     `✅ Filled Orders: ${job.fills}`,
-    `⚠️ Canceled Orders: ${job.canceled ?? job.requotes}`,
-    `⏳ Time: ${minsSince(job.startedAt)}m`
+    `⚠️ Canceled Orders: ${job.canceled ?? job.requotes}`
   ];
+  const fees = await runningFees(job);
+  if (fees !== undefined) lines.push(`💵 Fees: $${Math.round(fees)}`);
+  lines.push(`⏳ Time: ${minsSince(job.startedAt)}m`);
   if (lifetime !== undefined) lines.push(`🤖 Bot Lifetime Volume: $${shortNum(lifetime)}`);
   if (job.note) lines.push(`Note: ${job.note}`);
   return lines.join("\n");

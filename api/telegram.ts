@@ -246,7 +246,7 @@ async function command(text: string, host: string): Promise<void> {
   }
   if (name === "/status") {
     const mj = await loadMakerJob();
-    if (mj?.active) return send(makerStatus(mj, await totalVolume()));
+    if (mj?.active) return send(await makerStatus(mj, await totalVolume()));
   }
   if (name === "/status") {
     const sj = await loadJob();
