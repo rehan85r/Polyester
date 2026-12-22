@@ -366,7 +366,14 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
     const reached = Math.floor(job.fills / 25);
     if (job.active && reached > (job.milestones ?? 0) && job.done < job.target) {
       job.milestones = reached;
-      await notify(`🚨 Volume Update\n\n📊 Volume: ${job.done.toFixed(0)}\n💲Filled Orders: ${reached * 25}\n⏳ Time: ${minsSince(job.startedAt)}m`);
+      let feeLine = "";
+      try {
+        if (job.startUsdt !== undefined) {
+          const nowUsdt = await usdtAvailable();
+          feeLine = `\n💵 Fees: $${Math.round(Math.max(0, job.startUsdt + (job.proceeds - job.cost) - nowUsdt))}`;
+        }
+      } catch { /* balance is optional */ }
+      await notify(`🚨 Volume Update\n\n📊 Volume: ${job.done.toFixed(0)}\n✅ Filled Orders: ${reached * 25}${feeLine}\n⏳ Time: ${minsSince(job.startedAt)}m`);
     }
     await persist(job);
   }
