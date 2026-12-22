@@ -211,13 +211,13 @@ export async function makerSummary(job: MakerJob): Promise<string> {
   let end: number | undefined;
   try { end = await usdtAvailable(); } catch { /* balance is optional */ }
   const lines = [
-    ...(completed ? ["✅ Limit Order Completed", "", "📋 Trading Summary"] : ["📋 Limit Order Summary"]),
+    ...(completed ? ["✅ Limit Order Completed", "", "📋 Trading Summary"] : ["🔴 Limit Order Stop", "", "📋 Trading Summary"]),
     "",
     `📊 Volume: ${shortNum(job.done)}`,
     `✅ Filled Orders: ${job.fills}`,
     `⚠️ Canceled Orders: ${job.canceled ?? job.requotes}`
   ];
-  if (!holding && end !== undefined && job.startUsdt !== undefined) {
+  if (end !== undefined && job.startUsdt !== undefined) {
     // Fees = price result minus the change in USDT: start + (proceeds - cost) - end.
     const fees = Math.max(0, job.startUsdt + (job.proceeds - job.cost) - end);
     lines.push(`💵 Fees: $${Math.round(fees)}`);
@@ -225,6 +225,8 @@ export async function makerSummary(job: MakerJob): Promise<string> {
   lines.push(`⏳ Time: ${mins}m`);
   if (end !== undefined) lines.push(`💰 Balance: $${Math.round(end)}`);
   if (holding) lines.push("Still holding some token (check /balance).");
+  // Error stops carry their reason inside the same message.
+  if (!completed && job.note && job.note !== "stopped by user") lines.push(`⚠️ ${job.note}`);
   return lines.join("\n");
 }
 
@@ -398,8 +400,6 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
   if (!job.active) {
     await addTotalVolume(job.done).catch(() => undefined);
     await persist(job);
-    if (job.note?.startsWith("Stopped") || job.note?.startsWith("Order size") || job.note?.startsWith("Not enough")) await notify(`⚠️ ${job.note}`);
-    else if (job.note !== "target reached") await notify("⏹ Maker job finished.");
     await notify(await makerSummary(job));
   } else {
     await persist(job);
