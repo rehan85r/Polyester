@@ -83,13 +83,6 @@ function sessionOk(header: string | undefined, password: string): boolean {
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-/** Old browser sign-in still works, but we never ask for it. */
-function basicOk(header: string | undefined, password: string): boolean {
-  if (!header?.startsWith("Basic ")) return false;
-  const decoded = Buffer.from(header.slice(6), "base64").toString("utf8");
-  return same(decoded.slice(decoded.indexOf(":") + 1), password);
-}
-
 function readForm(req: IncomingMessage & { body?: unknown }): Promise<URLSearchParams> {
   const body = req.body;
   if (body && typeof body === "object" && !Buffer.isBuffer(body)) {
@@ -139,7 +132,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   if (req.method !== "GET") return reply(405, "text/plain", "Method not allowed");
-  const ok = sessionOk(req.headers.cookie, password) || basicOk(req.headers.authorization, password);
+  const ok = sessionOk(req.headers.cookie, password);
   if (!ok) {
     if (new URL(req.url ?? "/", "http://x").searchParams.get("data")) return reply(401, "application/json", "{}");
     const failed = new URL(req.url ?? "/", "http://x").searchParams.get("error") === "1";

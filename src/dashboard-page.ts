@@ -55,7 +55,6 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .head h2{margin:0}
 .pill{font-size:11.5px;font-weight:700;border-radius:99px;padding:5px 11px;background:#F7F7F7;color:var(--muted);white-space:nowrap}
 .pill.on{background:#ecfdf5;color:#047857}
-.pill.gold{background:#fff0f6;color:var(--pink)}
 .pill.ink{color:var(--text)}
 .hero{background:#fff;border-color:rgba(255,33,111,.18);padding:18px 16px 20px}
 .meter-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
@@ -70,8 +69,6 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .vbadge{width:50px;height:50px;flex:none;border-radius:50%;border:1.5px solid #FF216F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 0 0 6px rgba(255,33,111,.1)}
 .vbadge svg{width:16px;height:16px;display:block}
 .vbadge b{font-size:10px;font-weight:700;color:var(--text);line-height:1.1}
-.orline{display:flex;align-items:center;gap:10px;margin-top:18px;color:#b5b5b5;font-size:12px;font-weight:600}
-.orline span{flex:1;height:1px;background:#ececec}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .chips .pill{background:#F7F7F7;border:1px solid var(--line)}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -192,14 +189,13 @@ function render(d) {
     vip.innerHTML = '<svg viewBox="0 0 54 54" aria-hidden="true"><polygon points="27,6 48,22 40,48 14,48 6,22" fill="none" stroke="#FF216F" stroke-width="1.8" stroke-linejoin="round"/></svg>';
     vip.append(el("b", "", "VIP " + goal));
     row.append(track, vip);
-    const orl = el("div", "orline");
-    orl.append(el("span"), document.createTextNode("OR"), el("span"));
-    meter.append(top, row, orl);
+    meter.append(top, row);
     hero.append(meter);
-    const chips = el("div", "chips");
-    chips.append(el("span", "pill gold", "Checkpoint 4"));
-    chips.append(el("span", "pill ink", "Since 20 Dec 2026"));
-    hero.append(chips);
+    if (acc.lifetime.since) {
+      const chips = el("div", "chips");
+      chips.append(el("span", "pill ink", "Since " + new Date(acc.lifetime.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })));
+      hero.append(chips);
+    }
     const tiles = el("div", "tiles wide");
     for (const [label, value] of [["Today", money(acc.today.volume)], ["Last 30 days", money(acc.month.volume)], ["Total trades", whole(acc.lifetime.trades)], ["Total fees", money(acc.lifetime.fees)]]) {
       const t = el("section", "tile");
@@ -283,6 +279,7 @@ async function load() {
   const live = document.getElementById("live"), label = document.getElementById("updated");
   try {
     const r = await fetch("/api/dashboard?data=1", { cache: "no-store" });
+    if (r.status === 401) return location.reload();
     if (!r.ok) throw new Error("HTTP " + r.status);
     const d = await r.json();
     render(d);
