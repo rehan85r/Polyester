@@ -58,16 +58,24 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .pill.gold{background:#fff0f6;color:var(--pink)}
 .pill.ink{color:var(--text)}
 .hero{background:#fff;border-color:rgba(255,33,111,.18);padding:18px 16px 20px}
-.kicker{font-size:12px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:#9a9a9a}
-.fig{display:flex;align-items:baseline;gap:8px;margin-top:2px}
-.fig b{font-size:clamp(34px,9vw,46px);font-weight:700;letter-spacing:-1.6px;line-height:1}
-.fig span{color:#a3a3a3;font-size:clamp(16px,4.2vw,22px);font-weight:600}
-.arc{position:relative;height:108px;margin-top:8px}
-.rail{position:absolute;left:34px;right:40px;top:10px;width:calc(100% - 74px);height:72px}
-.p5{position:absolute;display:block}
-.p5.start{left:0;top:26px;width:52px;height:52px}
-.p5.end{right:0;top:16px;width:68px;height:68px;filter:drop-shadow(0 0 8px rgba(255,33,111,.5))}
-.or{position:absolute;left:50%;top:70px;transform:translateX(-50%);color:#b5b5b5;font-size:13px;font-weight:600}
+.meter-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.kicker{font-size:18px;font-weight:700;letter-spacing:-.3px;color:var(--text)}
+.fig{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.fig b{font-size:18px;font-weight:700;letter-spacing:-.3px}
+.fig span{color:#9a9a9a;font-size:18px;font-weight:600}
+.bar-row{display:flex;align-items:center;gap:14px;margin-top:22px}
+.track{position:relative;flex:1;height:8px;border-radius:99px;background:#ececec}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:#FF216F}
+.dot,.knob{position:absolute;top:50%;border-radius:50%;transform:translate(-50%,-50%)}
+.dot{width:12px;height:12px;background:#fff;border:2px solid #FF216F}
+.dot.a{left:0;border-color:#dedede}
+.dot.b{left:46%}
+.knob{width:14px;height:14px;background:#FF216F;box-shadow:0 0 0 5px rgba(255,33,111,.18)}
+.vip{width:72px;height:72px;flex:none;border-radius:50%;border:1.5px solid #FF216F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 0 0 6px rgba(255,33,111,.1)}
+.vip svg{width:22px;height:22px;display:block}
+.vip b{font-size:12px;font-weight:700;color:var(--text);line-height:1.1}
+.orline{display:flex;align-items:center;gap:10px;margin-top:18px;color:#b5b5b5;font-size:12px;font-weight:600}
+.orline span{flex:1;height:1px;background:#ececec}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .chips .pill{background:#F7F7F7;border:1px solid var(--line)}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -168,15 +176,26 @@ function render(d) {
   if (!acc) missing(hero);
   else {
     const cap = 10000000;
-    const pct = Math.max(4, Math.min(100, Math.round(Number(acc.lifetime.volume) / cap * 100)));
+    const pct = Math.max(0, Math.min(100, Math.round(Number(acc.lifetime.volume) / cap * 100)));
     const goal = d.vip && d.vip.nextTier ? d.vip.nextTier : 5;
     const meter = el("div", "meter");
-    meter.append(el("div", "kicker", "Volume"));
+    const top = el("div", "meter-top");
     const fig = el("div", "fig");
     fig.append(el("b", "", "$" + compact(acc.lifetime.volume)), el("span", "", "/ $10M"));
-    const arc = el("div", "arc");
-    arc.innerHTML = '<svg class="rail" viewBox="0 0 300 78" fill="none" aria-hidden="true"><path d="M8 52C78 12 222 12 292 52" pathLength="100" stroke="#e7e7e7" stroke-width="2.5" stroke-linecap="round"/><path d="M8 52C78 12 222 12 292 52" pathLength="100" stroke="#FF216F" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="' + pct + ' 100"/></svg><svg class="p5 start" viewBox="0 0 54 54" aria-hidden="true"><polygon points="27,5 49,21 41,47 13,47 5,21" fill="none" stroke="#cfcfcf" stroke-width="1.6" stroke-linejoin="round"/></svg><div class="or">OR</div><svg class="p5 end" viewBox="0 0 64 64"><polygon points="32,6 58,25 48,56 16,56 6,25" fill="#fff" stroke="#FF216F" stroke-width="1.8" stroke-linejoin="round"/><text x="32" y="37" text-anchor="middle" fill="#FF216F" font-size="11" font-weight="700" font-family="Inter,system-ui,sans-serif">VIP ' + goal + '</text></svg>';
-    meter.append(fig, arc);
+    top.append(el("div", "kicker", "Volume"), fig);
+    const row = el("div", "bar-row");
+    const track = el("div", "track"), fill = el("div", "fill"), mid = el("i", "dot b"), knob = el("i", "knob");
+    fill.style.width = pct + "%";
+    knob.style.left = pct + "%";
+    if (pct < 46) mid.style.borderColor = "#dedede";
+    track.append(fill, el("i", "dot a"), mid, knob);
+    const vip = el("div", "vip");
+    vip.innerHTML = '<svg viewBox="0 0 54 54" aria-hidden="true"><polygon points="27,6 48,22 40,48 14,48 6,22" fill="none" stroke="#FF216F" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+    vip.append(el("b", "", "VIP " + goal));
+    row.append(track, vip);
+    const orl = el("div", "orline");
+    orl.append(el("span"), document.createTextNode("OR"), el("span"));
+    meter.append(top, row, orl);
     hero.append(meter);
     const chips = el("div", "chips");
     chips.append(el("span", "pill gold", "Checkpoint 4"));
