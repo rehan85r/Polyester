@@ -70,7 +70,8 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .dot{width:12px;height:12px;background:#fff;border:2px solid #FF216F}
 .dot.a{left:0;border-color:#dedede}
 .dot.b{left:46%}
-.knob{width:14px;height:14px;background:#FF216F;box-shadow:0 0 0 5px rgba(255,33,111,.18)}
+.knob{width:14px;height:14px;background:#fff;border:2px solid #FF216F;box-shadow:0 0 0 4px rgba(255,33,111,.16)}
+.left{margin-top:10px;color:var(--muted);font-size:12px;font-weight:600}
 .vip{width:50px;height:50px;flex:none;border-radius:50%;border:1.5px solid #FF216F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 0 0 6px rgba(255,33,111,.1)}
 .vip svg{width:16px;height:16px;display:block}
 .vip b{font-size:10px;font-weight:700;color:var(--text);line-height:1.1}
@@ -175,27 +176,34 @@ function render(d) {
   document.getElementById("content").append(hero);
   if (!acc) missing(hero);
   else {
-    const cap = 10000000;
-    const pct = Math.max(0, Math.min(100, Math.round(Number(acc.lifetime.volume) / cap * 100)));
-    const goal = d.vip && d.vip.nextTier ? d.vip.nextTier : 5;
+    const steps = {1:[1e5,5e4],2:[5e5,1e5],3:[1e6,2.5e5],4:[5e6,5e5],5:[1e7,1e6],6:[2.5e7,2.5e6],7:[5e7,5e6],8:[1e8,1e7],9:[2.5e8,2.5e7],10:[5e8,0]};
+    const live = d.vip;
+    const goal = live && live.nextTier ? live.nextTier : live && live.tier < 10 ? live.tier + 1 : live ? live.tier : 5;
+    const step = steps[goal] || steps[5];
+    const done = live ? Number(live.volume) : Number(acc.lifetime.volume);
+    const target = live && live.nextVolume > 0 ? Number(live.nextVolume) : step[0];
+    const pct = target > 0 ? Math.max(0, Math.min(100, done / target * 100)) : 100;
+    const left = Math.max(0, target - done);
     const meter = el("div", "meter");
     const top = el("div", "meter-top");
     const fig = el("div", "fig");
-    fig.append(el("b", "", "$" + compact(acc.lifetime.volume)), el("span", "", "/ $10M"));
+    fig.append(el("b", "", "$" + compact(done)), el("span", "", "/ $" + compact(target)));
     top.append(el("div", "kicker", "Volume"), fig);
     const row = el("div", "bar-row");
-    const track = el("div", "track"), fill = el("div", "fill"), mid = el("i", "dot b"), knob = el("i", "knob");
+    const track = el("div", "track"), fill = el("div", "fill"), knob = el("i", "knob");
     fill.style.width = pct + "%";
     knob.style.left = pct + "%";
-    if (pct < 46) mid.style.borderColor = "#dedede";
-    track.append(fill, el("i", "dot a"), mid, knob);
+    track.append(fill, knob);
     const vip = el("div", "vip");
     vip.innerHTML = '<svg viewBox="0 0 54 54" aria-hidden="true"><polygon points="27,6 48,22 40,48 14,48 6,22" fill="none" stroke="#FF216F" stroke-width="1.8" stroke-linejoin="round"/></svg>';
     vip.append(el("b", "", "VIP " + goal));
     row.append(track, vip);
+    meter.append(top, row, el("div", "left", left <= 0 ? "Tier reached" : "$" + compact(left) + " left of 30 day volume"));
+    const equityTarget = live && live.nextEquity > 0 ? Number(live.nextEquity) : step[1];
     const orl = el("div", "orline");
     orl.append(el("span"), document.createTextNode("OR"), el("span"));
-    meter.append(top, row, orl);
+    meter.append(orl);
+    if (equityTarget > 0 && live) meter.append(el("div", "left", "Equity $" + compact(live.portfolio) + " / $" + compact(equityTarget)));
     hero.append(meter);
     const chips = el("div", "chips");
     chips.append(el("span", "pill gold", "Checkpoint 4"));
