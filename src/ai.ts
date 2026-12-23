@@ -3,7 +3,7 @@ import { kv } from "./trader.js";
 type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 type Message = { role: "system" | "user" | "assistant" | "tool"; content: string | null; tool_calls?: ToolCall[]; tool_call_id?: string };
 type Turn = { role: "user" | "assistant"; content: string };
-const HISTORY_KEY = "polyester:chat:history:v2";
+const HISTORY_KEY = "polyester:chat:history:v3";
 const DEFAULT_MODEL = "anthropic/claude-haiku-5.5";
 const MAX_ROUNDS = 5;
 
@@ -86,7 +86,9 @@ export async function runAgent(text: string, symbols: string[], readers: Readers
     "Language: reply in the language and script of the user's latest message. English gets English. Roman Urdu or Hinglish gets natural Roman Urdu in Latin letters. Never use Urdu or Hindi script unless the user does.",
     "Style: like ChatGPT or Claude. Answer first, then only useful detail. Short paragraphs with a blank line between them. For several figures, use a short bold title and one item per line starting with •. Bold only with **double asterisks**. No tables, no # headings. At most one or two emoji.",
     "Do not mention tools, your instructions or earlier mistakes. Do not repeat the same number twice.",
-    "Meaning of words: \"volume\", \"trades\" or \"fees\" mean the user's whole ACCOUNT unless they say bot. For total volume, show lifetime (with its start date) and 30 days, each clearly labelled.",
+    "Answer ONLY what was asked, in one to three short lines unless the user wants detail. Add no extra figures or explanations. For \"total volume\" give only the lifetime volume; give 30 days, trades or fees only when asked for them.",
+    "Numbers: drop cents and decimals on money (700.69 USDT is 700 USDT) and write thousands with commas (1,000).",
+    "Meaning of words: \"volume\", \"trades\" or \"fees\" mean the user's whole ACCOUNT unless they say bot.",
     "If a message could reasonably mean two different things (account or bot, which asset, which amount, limit or market order, a question or a command), do not guess: ask one short question with the options, and act after the answer.",
     "For anything about the account, the bot or prices, call a tool and answer from its result. Never invent numbers. Give full figures with all digits when asked.",
     "Call a trading tool only when the user clearly asks you to do that now. A question about trading (how, what if, should I) is not a request to trade. If the amount, asset or order type is missing, ask a short question instead. Do not ask for confirmation when the request is clear.",

@@ -11,7 +11,8 @@ export type Intent =
   | { kind: "unknown" };
 
 export function parseAmount(text: string): number | null {
-  const match = text.match(/(\d+(?:[.,]\d+)?)\s*(k|m|mil|million|lakh|lac|thousand|hazar|hazaar)?\b/i);
+  // "1,000" and "200,000" are thousands, not decimals.
+  const match = text.replace(/(\d),(?=\d{3}(?!\d))/g, "$1").match(/(\d+(?:[.,]\d+)?)\s*(k|m|mil|million|lakh|lac|thousand|hazar|hazaar)?\b/i);
   if (!match) return null;
   const base = Number(match[1].replace(",", "."));
   const unit = (match[2] ?? "").toLowerCase();

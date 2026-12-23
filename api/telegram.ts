@@ -3,9 +3,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
 import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, sellHolding, addTotalVolume, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
-import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, sellOnStop, shortNum, parseAmount, startMakerJob, livePrice } from "../src/maker.js";
+import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, sellOnStop, parseAmount, startMakerJob, livePrice } from "../src/maker.js";
 import { parseIntent, type Intent } from "../src/nl.js";
-import { toTelegramHtml } from "../src/format.js";
+import { toTelegramHtml, num, qty } from "../src/format.js";
 import { runAgent, type Action, type Readers } from "../src/ai.js";
 
 type VercelRequest = IncomingMessage & { body?: unknown };
@@ -165,15 +165,14 @@ async function work(host: string): Promise<void> {
 async function balanceText(): Promise<string> {
   const rows = await getPolyesterBalances();
   const pick = (symbol: string) => rows.find((row) => row.symbol === symbol)?.available ?? "0";
-  const fmt = (v: string) => Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
-  const lines = ["Available Balance 💰", "", `USDT: $${Math.round(Number(pick("USDT"))).toLocaleString("en-US")}`];
-  if (Number(pick("SOL")) > 0) lines.push(`SOL: ${fmt(pick("SOL"))}`);
+  const lines = ["Available Balance 💰", "", `USDT: $${num(pick("USDT"))}`];
+  if (Number(pick("SOL")) > 0) lines.push(`SOL: ${qty(pick("SOL"))}`);
   return lines.join("\n");
 }
 
 function statusText(job: Job | null): string {
   if (!job) return "No job has run yet.";
-  return `${job.active ? "🟢 Running" : "🔴 Stopped"}\nVolume: ${job.doneVolume.toFixed(0)} / ${job.targetVolume}\nSwaps: ${job.legs}\nUSDT floor: ${job.minUsdt}\nPairs: ${job.mode === "sol" ? "SOL/USDT" : "all"}${job.holding ? `\nHolding: ${job.holding.amount} ${job.holding.symbol}` : ""}${job.note ? `\nNote: ${job.note}` : ""}`;
+  return `${job.active ? "🟢 Running" : "🔴 Stopped"}\nVolume: ${num(job.doneVolume)} / ${num(job.targetVolume)}\nSwaps: ${num(job.legs)}\nUSDT floor: ${num(job.minUsdt)}\nPairs: ${job.mode === "sol" ? "SOL/USDT" : "all"}${job.holding ? `\nHolding: ${qty(job.holding.amount)} ${job.holding.symbol}` : ""}${job.note ? `\nNote: ${job.note}` : ""}`;
 }
 
 async function runSwap(amount: number | "all", from: string, to: string): Promise<void> {
@@ -185,30 +184,30 @@ async function runSwap(amount: number | "all", from: string, to: string): Promis
   const available = decToBig(rows.find((row) => row.symbol === from)?.available ?? "0");
   const units = amount === "all" ? (available * 9999n) / 10000n : decToBig(String(amount));
   if (units <= 0n || units > available) {
-    return send(`Not enough ${from}: ${toNumber(available)} available`);
+    return send(`Not enough ${from}: ${qty(toNumber(available))} available`);
   }
   const text = floorToScale(units, meta[from].scale);
   if (decToBig(text) <= 0n) return send(`Amount is too small for ${from}.`);
-  await send(`🔄 Swap: ${text} ${from} → ${to} ...`);
+  await send(`🔄 Swap: ${qty(text)} ${from} → ${to} ...`);
   const received = await swapOnce(meta[from].id, meta[to].id, text, `tg-nl-${Date.now()}`);
-  await send(`✅ Done: ${text} ${from} → ${toNumber(received)} ${to}`);
+  await send(`✅ Done: ${qty(text)} ${from} → ${qty(toNumber(received))} ${to}`);
 }
 
 const readers: Readers = {
   get_balances: async () => {
     const rows = await getPolyesterBalances();
     return rows.filter((row) => Number(row.available) > 0 || Number(row.reserved) > 0)
-      .map((row) => `${row.symbol}: available ${row.available}, reserved ${row.reserved}`).join("\n") || "No balances.";
+      .map((row) => `${row.symbol}: available ${qty(row.available)}, reserved ${qty(row.reserved)}`).join("\n") || "No balances.";
   },
   get_vip_status: async () => {
     const r = await polyesterConnectRpc<Record<string, unknown>>("vip.v1.VIPService/GetVIPStatus", {});
-    return JSON.stringify(r);
+    return JSON.stringify(r, (_key, v) => (typeof v === "string" && /^\d+(\.\d+)?$/.test(v) ? num(v) : v));
   },
   get_account_volume: async () => {
     const windows = { today: "TODAY", last_7_days: "DAYS_7", last_30_days: "DAYS_30", lifetime: "LIFETIME" };
     const rows = await Promise.all(Object.entries(windows).map(async ([label, window]) => {
       const r = await polyesterConnectRpc<Record<string, unknown>>("pnl.v1.ProfitAndLossService/GetTradingStatistics", { window: `PROFIT_AND_LOSS_WINDOW_${window}` });
-      return `${label}: volume_usd ${r.volumeUsd ?? "0"}, trades ${r.tradeCount ?? "0"}, fees_usd ${r.feesUsd ?? "0"}, since ${r.windowStart ?? "unknown"}`;
+      return `${label}: volume_usd ${num(String(r.volumeUsd ?? 0))}, trades ${num(String(r.tradeCount ?? 0))}, fees_usd ${num(String(r.feesUsd ?? 0))}, since ${r.windowStart ?? "unknown"}`;
     }));
     return rows.join("\n");
   },
@@ -217,12 +216,12 @@ const readers: Readers = {
     if (mj?.active) return makerStatus(mj, await totalVolume());
     const job = await loadJob();
     if (job?.active) return statusText(job);
-    return `No job is running. Volume made by this bot only (not the whole account): ${Math.round(await totalVolume())} USD.`;
+    return `No job is running. Volume made by this bot only (not the whole account): ${num(await totalVolume())} USD.`;
   },
   get_price: async (args) => {
     const asset = String(args.asset ?? "").toUpperCase();
     const price = await livePrice(asset);
-    return price ? `${asset}-USDT best bid ${price.bid}, best ask ${price.ask}` : `No live price for ${asset}.`;
+    return price ? `${asset}-USDT best bid ${qty(price.bid)}, best ask ${qty(price.ask)}` : `No live price for ${asset}.`;
   }
 };
 
@@ -282,7 +281,7 @@ async function command(text: string, host: string): Promise<void> {
     if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait a few minutes and try again.");
     const mj = await startMakerJob(target, symbol, orderUsd);
     await markChaining();
-    await send(`▶️ Limit Order Start\n\n📊 Volume: ${shortNum(mj.target)}\n📈 Order: Post Only`);
+    await send(`▶️ Limit Order Start\n\n📊 Volume: ${num(mj.target)}\n📈 Order: Post Only`);
     return work(host);
   }
   if (name === "/market") {
@@ -297,7 +296,7 @@ async function command(text: string, host: string): Promise<void> {
     await markChaining();
     await send(`▶️ Market Order Start
 
-📊 Volume: ${shortNum(target)}
+📊 Volume: ${num(target)}
 📈 Order: Market Only`);
     return work(host);
   }
@@ -325,23 +324,23 @@ async function command(text: string, host: string): Promise<void> {
   if (name === "/status") {
     const sj = await loadJob();
     if (!sj?.active) return send("🤖 Bot Not Running");
-    return send(`${statusText(sj)}\n\nBot lifetime volume (all jobs): ${(await totalVolume()).toFixed(0)}`);
+    return send(`${statusText(sj)}\n\nBot lifetime volume (all jobs): ${num(await totalVolume())}`);
   }
   if (name === "/balance") return send(await balanceText());
   if (name === "/vip") {
     try {
       const r = await polyesterConnectRpc<Record<string, unknown>>("vip.v1.VIPService/GetVIPStatus", {});
-      const num = (v: unknown) => Number(v ?? 0);
-      const usd = (n: number) => "$" + (n >= 1e6 ? `${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : `${Math.round(n)}`);
+      const toNum = (v: unknown) => Number(v ?? 0);
+      const usd = (n: number) => `$${num(n)}`;
       const next = r.nextTierThresholds as { tier?: number; volumeThresholdUsd?: string } | undefined;
       const lines = [
         "Polyester Account 👤",
         "",
         `🏆 Tier: VIP${r.tier}`,
-        `📊 Volume: ${usd(num(r.settledVolume30dUsd))}`,
-        `📈 Portfolio: ${usd(num(r.averageAop30dUsd))}`
+        `📊 Volume: ${usd(toNum(r.settledVolume30dUsd))}`,
+        `📈 Portfolio: ${usd(toNum(r.averageAop30dUsd))}`
       ];
-      if (next?.volumeThresholdUsd) lines.push(`🎯 VIP${next.tier} Needs: ${usd(num(next.volumeThresholdUsd))}`);
+      if (next?.volumeThresholdUsd) lines.push(`🎯 VIP${next.tier} Needs: ${usd(toNum(next.volumeThresholdUsd))}`);
       return send(lines.join("\n"));
     } catch (error) {
       return send(`⚠️ VIP status error: ${error instanceof Error ? error.message : error}`);
