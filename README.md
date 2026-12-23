@@ -51,7 +51,7 @@ Open your bot in Telegram and send `/balance`, then `/vip`. If `/balance` answer
 
 ## Web dashboard (read-only)
 
-Add `DASHBOARD_PASSWORD` (8+ characters) in Vercel, redeploy, then open `https://<your-project>.vercel.app/dashboard`. Any username works. It shows the running job, account volume, VIP progress and balances. It cannot trade.
+Add `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` (8+ characters) in Vercel, redeploy, then open `https://<your-project>.vercel.app/dashboard`. It shows the running job, account volume, VIP progress and balances. It cannot trade.
 
 ## Troubleshooting
 
