@@ -5,6 +5,7 @@ import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth
 import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, sellHolding, addTotalVolume, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
 import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, sellOnStop, shortNum, parseAmount, startMakerJob, livePrice } from "../src/maker.js";
 import { parseIntent, type Intent } from "../src/nl.js";
+import { toTelegramHtml } from "../src/format.js";
 import { runAgent, type Action, type Readers } from "../src/ai.js";
 
 type VercelRequest = IncomingMessage & { body?: unknown };
@@ -29,6 +30,19 @@ async function send(text: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, text })
   });
+}
+
+/** Sends an AI reply with bold text and bullets; falls back to plain text if Telegram rejects the markup. */
+async function sendRich(text: string): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return;
+  const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text: toTelegramHtml(text), parse_mode: "HTML" })
+  });
+  if (!response.ok) await send(text);
 }
 
 /** Shows "typing..." while the agent thinks. */
@@ -188,14 +202,22 @@ const readers: Readers = {
   },
   get_vip_status: async () => {
     const r = await polyesterConnectRpc<Record<string, unknown>>("vip.v1.VIPService/GetVIPStatus", {});
-    return JSON.stringify({ ...r, botLifetimeVolumeUsd: Math.round(await totalVolume()) });
+    return JSON.stringify(r);
+  },
+  get_account_volume: async () => {
+    const windows = { today: "TODAY", last_7_days: "DAYS_7", last_30_days: "DAYS_30", lifetime: "LIFETIME" };
+    const rows = await Promise.all(Object.entries(windows).map(async ([label, window]) => {
+      const r = await polyesterConnectRpc<Record<string, unknown>>("pnl.v1.ProfitAndLossService/GetTradingStatistics", { window: `PROFIT_AND_LOSS_WINDOW_${window}` });
+      return `${label}: volume_usd ${r.volumeUsd ?? "0"}, trades ${r.tradeCount ?? "0"}, fees_usd ${r.feesUsd ?? "0"}, since ${r.windowStart ?? "unknown"}`;
+    }));
+    return rows.join("\n");
   },
   get_bot_status: async () => {
     const mj = await loadMakerJob();
     if (mj?.active) return makerStatus(mj, await totalVolume());
     const job = await loadJob();
     if (job?.active) return statusText(job);
-    return `No job is running. Bot lifetime volume: ${Math.round(await totalVolume())} USD.`;
+    return `No job is running. Volume made by this bot only (not the whole account): ${Math.round(await totalVolume())} USD.`;
   },
   get_price: async (args) => {
     const asset = String(args.asset ?? "").toUpperCase();
@@ -237,7 +259,7 @@ async function command(text: string, host: string): Promise<void> {
       await typing();
       const result = await runAgent(text, symbols, readers);
       if (result?.action) return perform(result.action, host);
-      if (result?.reply) return send(result.reply);
+      if (result?.reply) return sendRich(result.reply);
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
     }

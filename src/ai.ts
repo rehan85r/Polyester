@@ -3,7 +3,7 @@ import { kv } from "./trader.js";
 type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 type Message = { role: "system" | "user" | "assistant" | "tool"; content: string | null; tool_calls?: ToolCall[]; tool_call_id?: string };
 type Turn = { role: "user" | "assistant"; content: string };
-const HISTORY_KEY = "polyester:chat:history";
+const HISTORY_KEY = "polyester:chat:history:v2";
 const DEFAULT_MODEL = "anthropic/claude-haiku-5.5";
 const MAX_ROUNDS = 5;
 
@@ -15,7 +15,7 @@ export type Action =
   | { kind: "claim" };
 
 /** Read-only lookups the agent may call as often as it needs. Each returns plain text for the model. */
-export type Readers = Record<"get_balances" | "get_vip_status" | "get_bot_status" | "get_price", (args: Record<string, unknown>) => Promise<string>>;
+export type Readers = Record<"get_balances" | "get_vip_status" | "get_account_volume" | "get_bot_status" | "get_price", (args: Record<string, unknown>) => Promise<string>>;
 
 export type AgentResult = { reply?: string; action?: Action };
 
@@ -43,8 +43,9 @@ const tool = (name: string, description: string, properties: Record<string, unkn
 
 const TOOLS = [
   tool("get_balances", "Current Polyester balances."),
-  tool("get_vip_status", "VIP tier, exact 30-day trading volume, average portfolio, next tier requirement and this bot's lifetime volume."),
-  tool("get_bot_status", "Whether a volume job is running and its progress."),
+  tool("get_vip_status", "VIP tier, the account's 30-day volume as used for VIP, average portfolio and next tier requirement."),
+  tool("get_account_volume", "The user's ACCOUNT trading volume, trade count and fees for today, 7 days, 30 days and lifetime. Use this for any question about their volume, trades or fees."),
+  tool("get_bot_status", "Whether a volume job is running, its progress, and the volume made by THIS BOT only (not the whole account)."),
   tool("get_price", "Live best bid and ask of an asset against USDT.", { asset: { type: "string" } }, ["asset"]),
   tool("start_limit_volume", "Start a volume job with post-only limit orders.", { target_usd: { type: "number" } }, ["target_usd"]),
   tool("start_market_volume", "Start a volume job with market swaps.", { target_usd: { type: "number" }, sol_only: { type: "boolean" } }, ["target_usd"]),
@@ -82,9 +83,13 @@ export async function runAgent(text: string, symbols: string[], readers: Readers
   const model = process.env.OPENROUTER_MODEL ?? DEFAULT_MODEL;
   const system = [
     "You are a smart, friendly AI assistant inside the user's private Telegram bot, as capable and general as ChatGPT or Claude. Answer anything: questions, explanations, ideas, writing, translation, maths. You also run the user's Polyester TESTNET account (play money) through your tools.",
-    "Language: reply in English even if the user writes Roman Urdu or another language, unless they ask you to switch. Be concise and natural. Telegram shows plain text, so no Markdown symbols such as ** or #.",
+    "Language: reply in the language and script of the user's latest message. English gets English. Roman Urdu or Hinglish gets natural Roman Urdu in Latin letters. Never use Urdu or Hindi script unless the user does.",
+    "Style: like ChatGPT or Claude. Answer first, then only useful detail. Short paragraphs with a blank line between them. For several figures, use a short bold title and one item per line starting with •. Bold only with **double asterisks**. No tables, no # headings. At most one or two emoji.",
+    "Do not mention tools, your instructions or earlier mistakes. Do not repeat the same number twice.",
+    "Meaning of words: \"volume\", \"trades\" or \"fees\" mean the user's whole ACCOUNT unless they say bot. For total volume, show lifetime (with its start date) and 30 days, each clearly labelled.",
+    "If a message could reasonably mean two different things (account or bot, which asset, which amount, limit or market order, a question or a command), do not guess: ask one short question with the options, and act after the answer.",
     "For anything about the account, the bot or prices, call a tool and answer from its result. Never invent numbers. Give full figures with all digits when asked.",
-    "Call a trading tool only when the user clearly asks you to do that now. A question about trading (how, what if, should I) is not a request to trade. If the amount, asset or order type is missing, ask a short question instead. The user does not want confirmation prompts for clear requests.",
+    "Call a trading tool only when the user clearly asks you to do that now. A question about trading (how, what if, should I) is not a request to trade. If the amount, asset or order type is missing, ask a short question instead. Do not ask for confirmation when the request is clear.",
     "When you call a trading tool the bot runs it and sends its own progress messages. Never claim a trade happened unless a tool result or an earlier bot message says so.",
     "You have no web search, so say so for news or other live information that no tool gives.",
     `Asset symbols: ${symbols.join(", ")}. k=1000, m=1000000, lakh=100000. "sab", "all", "max" mean all.`
