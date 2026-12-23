@@ -69,15 +69,7 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .vbadge{width:50px;height:50px;flex:none;border-radius:50%;border:1.5px solid #FF216F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 0 0 6px rgba(255,33,111,.1)}
 .vbadge svg{width:16px;height:16px;display:block}
 .vbadge b{font-size:10px;font-weight:700;color:var(--text);line-height:1.1}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.hfoot{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:16px}
-.mini{display:flex;align-items:flex-end;gap:10px;margin-left:auto}
-.mini-text{text-align:right;line-height:1.25}
-.mini-text span{display:block;font-size:11px;font-weight:600;color:var(--muted)}
-.mini-text b{font-size:15px;font-weight:700}
-.mini-bars{display:flex;align-items:flex-end;gap:3px;height:32px}
-.mini-bars i{width:7px;border-radius:2px;background:rgba(255,33,111,.3)}
-.mini-bars i:last-child{background:#FF216F}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .chips .pill{background:#F7F7F7;border:1px solid var(--line)}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .tile{padding:16px}
@@ -199,25 +191,11 @@ function render(d) {
     row.append(track, vip);
     meter.append(top, row);
     hero.append(meter);
-    const foot = el("div", "hfoot"), chips = el("div", "chips");
-    if (acc.lifetime.since) chips.append(el("span", "pill ink", "Since " + new Date(acc.lifetime.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })));
-    foot.append(chips);
-    if (d.daily && d.daily.length) {
-      const mini = el("div", "mini"), cols = el("div", "mini-bars");
-      const top7 = Math.max(1, ...d.daily.map(x => x.volume));
-      for (const x of d.daily) {
-        const bar = el("i");
-        bar.style.height = Math.max(8, x.volume / top7 * 100) + "%";
-        bar.title = dayName(x.day) + ": " + money(x.volume);
-        cols.append(bar);
-      }
-      const avg = d.daily.reduce((sum, x) => sum + x.volume, 0) / d.daily.length;
-      const text = el("div", "mini-text");
-      text.append(el("span", "", "7 day avg"), el("b", "", "$" + compact(avg)));
-      mini.append(text, cols);
-      foot.append(mini);
+    if (acc.lifetime.since) {
+      const chips = el("div", "chips");
+      chips.append(el("span", "pill ink", "Since " + new Date(acc.lifetime.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })));
+      hero.append(chips);
     }
-    hero.append(foot);
     const tiles = el("div", "tiles wide");
     for (const [label, value] of [["Today Volume", money(acc.today.volume)], ["Last 30 days", money(acc.month.volume)], ["Total trades", whole(acc.lifetime.trades)], ["Total fees", money(acc.lifetime.fees)]]) {
       const t = el("section", "tile");
