@@ -44,9 +44,9 @@ button:active{transform:translateY(1px)}
 <body>
 <form class="card" method="post" action="/dashboard">
 <div class="brand"><div class="logo">${LOGO}</div><div><h1>Polyester</h1><div class="sub">Sign in to the dashboard</div></div></div>
-${failed ? `<div class="error">That password is not correct.</div>` : ""}
+${failed ? `<div class="error">That username or password is not correct.</div>` : ""}
 <label for="username">Username</label>
-<input id="username" name="username" autocomplete="username" required>
+<input id="username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
 <label for="password">Password</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required>
 <button type="submit">Sign in</button>
@@ -110,29 +110,35 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     res.end(body);
   };
   const password = process.env.DASHBOARD_PASSWORD;
-  if (!password || password.length < 8) {
-    return reply(503, "text/plain", "Dashboard is off. Add DASHBOARD_PASSWORD (8+ characters) in Vercel and redeploy.");
+  const user = process.env.DASHBOARD_USERNAME?.trim().toLowerCase();
+  if (!user || !password || password.length < 8) {
+    return reply(503, "text/plain", "Dashboard is off. Add DASHBOARD_USERNAME and DASHBOARD_PASSWORD (8+ characters) in Vercel and redeploy.");
   }
+  // Signs the session cookie, so changing either value signs everyone out.
+  const secret = `${user}\n${password}`;
 
   if (req.method === "POST") {
     const form = await readForm(req);
     const username = form.get("username")?.trim() ?? "";
     const given = form.get("password") ?? "";
-    if (!username || !same(given, password)) {
+    // Both are always compared, so the reply does not reveal which one was wrong.
+    const userOk = same(username.toLowerCase(), user);
+    const passwordOk = same(given, password);
+    if (!userOk || !passwordOk) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       res.statusCode = 303;
       res.setHeader("Location", "/dashboard?error=1");
       return void res.end();
     }
     const exp = Date.now() + WEEK * 1000;
-    res.setHeader("Set-Cookie", `${COOKIE}=${token(password, exp)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${WEEK}`);
+    res.setHeader("Set-Cookie", `${COOKIE}=${token(secret, exp)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${WEEK}`);
     res.statusCode = 303;
     res.setHeader("Location", "/dashboard");
     return void res.end();
   }
 
   if (req.method !== "GET") return reply(405, "text/plain", "Method not allowed");
-  const ok = sessionOk(req.headers.cookie, password);
+  const ok = sessionOk(req.headers.cookie, secret);
   if (!ok) {
     if (new URL(req.url ?? "/", "http://x").searchParams.get("data")) return reply(401, "application/json", "{}");
     const failed = new URL(req.url ?? "/", "http://x").searchParams.get("error") === "1";
