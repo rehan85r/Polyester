@@ -47,7 +47,7 @@ Open your bot in Telegram and send `/balance`, then `/vip`. If `/balance` answer
 | `POLYESTER_API_KEY_ID`, `POLYESTER_API_PRIVATE_KEY` | Polyester API key |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET` | Bot token, the only allowed chat, webhook secret |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis (added automatically when connected) |
-| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | Optional AI chat (for example `google/gemini-2.5-flash`) |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | AI agent. The model defaults to `anthropic/claude-haiku-5.5`; set `OPENROUTER_MODEL` to use another one that supports tools |
 
 ## Troubleshooting
 
