@@ -69,6 +69,10 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .vbadge{width:50px;height:50px;flex:none;border-radius:50%;border:1.5px solid #FF216F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 0 0 6px rgba(255,33,111,.1)}
 .vbadge svg{width:16px;height:16px;display:block}
 .vbadge b{font-size:10px;font-weight:700;color:var(--text);line-height:1.1}
+.has-spark{position:relative}
+.spark{position:absolute;top:14px;right:12px;display:flex;align-items:flex-end;gap:2px;height:20px}
+.spark i{width:3px;border-radius:2px;background:rgba(255,33,111,.3)}
+.spark i:last-child{background:#FF216F}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .chips .pill{background:#F7F7F7;border:1px solid var(--line)}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -200,6 +204,17 @@ function render(d) {
     for (const [label, value] of [["Today Volume", money(acc.today.volume)], ["Last 30 days", money(acc.month.volume)], ["Total trades", whole(acc.lifetime.trades)], ["Total fees", money(acc.lifetime.fees)]]) {
       const t = el("section", "tile");
       t.append(el("div", "label", label), el("div", "value", value));
+      if (label === "Today Volume" && d.daily && d.daily.length) {
+        const spark = el("div", "spark"), top = Math.max(1, ...d.daily.map(x => x.volume));
+        spark.setAttribute("aria-hidden", "true");
+        for (const x of d.daily) {
+          const bar = el("i");
+          bar.style.height = Math.max(12, x.volume / top * 100) + "%";
+          spark.append(bar);
+        }
+        t.classList.add("has-spark");
+        t.append(spark);
+      }
       tiles.append(t);
     }
     pane(tiles, "volume"); document.getElementById("content").append(tiles);
