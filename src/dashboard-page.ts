@@ -58,7 +58,7 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .pill.gold{background:#fff0f6;color:var(--pink)}
 .hero{background:#fff;border-color:rgba(255,33,111,.18);padding:15px 22px 24px 15px}
 .who{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.who img{width:56px;height:56px;border-radius:50%;object-fit:cover;display:block;flex:none;box-shadow:0 0 0 1px var(--line)}
+.who img{width:30px;height:30px;border-radius:50%;object-fit:cover;display:block;flex:none;box-shadow:0 0 0 1px var(--line)}
 .who b{font-size:18px;font-weight:700;letter-spacing:-.3px}
 .big{font-size:clamp(36px,9vw,56px);font-weight:700;letter-spacing:-1.8px;line-height:1.05;overflow-wrap:anywhere}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
