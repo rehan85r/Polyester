@@ -71,9 +71,9 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .dot.a{left:0;border-color:#dedede}
 .dot.b{left:46%}
 .knob{width:14px;height:14px;background:#FF216F;box-shadow:0 0 0 5px rgba(255,33,111,.18)}
-.vip{width:72px;height:72px;flex:none;border-radius:50%;border:1.5px solid #FF216F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 0 0 6px rgba(255,33,111,.1)}
-.vip svg{width:22px;height:22px;display:block}
-.vip b{font-size:12px;font-weight:700;color:var(--text);line-height:1.1}
+.vip{width:50px;height:50px;flex:none;border-radius:50%;border:1.5px solid #FF216F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 0 0 6px rgba(255,33,111,.1)}
+.vip svg{width:16px;height:16px;display:block}
+.vip b{font-size:10px;font-weight:700;color:var(--text);line-height:1.1}
 .orline{display:flex;align-items:center;gap:10px;margin-top:18px;color:#b5b5b5;font-size:12px;font-weight:600}
 .orline span{flex:1;height:1px;background:#ececec}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
