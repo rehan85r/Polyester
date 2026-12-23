@@ -165,6 +165,8 @@ function render(d) {
   const acc = d.account;
   const hero = pane(el("section", "hero wide"), "volume");
   document.getElementById("content").append(hero);
+  if (!acc) missing(hero);
+  else {
     const cap = 10000000;
     const pct = Math.max(4, Math.min(100, Math.round(Number(acc.lifetime.volume) / cap * 100)));
     const goal = d.vip && d.vip.nextTier ? d.vip.nextTier : 5;
