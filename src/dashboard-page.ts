@@ -61,7 +61,7 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .who{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .who img{width:40px;height:40px;border-radius:50%;object-fit:cover;display:block;flex:none;box-shadow:0 0 0 1px var(--line)}
 .who b{font-size:18px;font-weight:700;letter-spacing:-.3px}
-.big{font-size:clamp(22px,6.4vw,40px);font-weight:700;letter-spacing:-.8px;line-height:1.15;white-space:nowrap}
+.big{font-size:15px;font-weight:700;letter-spacing:-.2px;line-height:1.2;white-space:nowrap}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .chips .pill{background:#F7F7F7;border:1px solid var(--line)}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
