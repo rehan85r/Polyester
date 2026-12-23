@@ -45,7 +45,7 @@ header{height:50px;display:flex;align-items:center;gap:5px;padding:0 20px;border
 .logo svg{width:40px;height:40px;display:block}
 h1{font-size:20px;font-weight:700;letter-spacing:-.4px}
 .sub{color:var(--muted);font-size:12.5px;font-weight:500;margin-top:1px}
-.live{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:99px;padding:7px 12px;box-shadow:var(--shadow);white-space:nowrap}
+.live{margin-left:auto;position:relative;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:99px;padding:7px 12px;box-shadow:var(--shadow);white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--positive);box-shadow:0 0 0 4px rgba(18,163,106,.16)}
 .live.err .dot{background:#e11d48;box-shadow:0 0 0 4px rgba(225,29,72,.16)}
 #content{display:grid;gap:14px}
@@ -64,16 +64,12 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .fig b{font-size:18px;font-weight:700;letter-spacing:-.3px}
 .fig span{color:#9a9a9a;font-size:18px;font-weight:600}
 .bar-row{display:flex;align-items:center;gap:14px;margin-top:22px}
-.track{position:relative;flex:1;height:8px;border-radius:99px;background:#ececec}
-.fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:#FF216F}
-.dot,.knob{position:absolute;top:50%;border-radius:50%;transform:translate(-50%,-50%)}
-.dot{width:12px;height:12px;background:#fff;border:2px solid #FF216F}
-.dot.a{left:0;border-color:#dedede}
-.dot.b{left:46%}
-.knob{width:14px;height:14px;background:#fff;border:2px solid #FF216F;box-shadow:0 0 0 4px rgba(255,33,111,.16)}
-.vip{width:50px;height:50px;flex:none;border-radius:50%;border:1.5px solid #FF216F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 0 0 6px rgba(255,33,111,.1)}
-.vip svg{width:16px;height:16px;display:block}
-.vip b{font-size:10px;font-weight:700;color:var(--text);line-height:1.1}
+.vbar{position:relative;flex:1;height:8px;border-radius:99px;background:#ececec;overflow:visible}
+.vfill{position:absolute;left:0;top:0;height:8px;width:0;border-radius:99px;background:#FF216F}
+.knob{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #FF216F;box-shadow:0 0 0 4px rgba(255,33,111,.16);transform:translate(-50%,-50%)}
+.vbadge{width:50px;height:50px;flex:none;border-radius:50%;border:1.5px solid #FF216F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 0 0 6px rgba(255,33,111,.1)}
+.vbadge svg{width:16px;height:16px;display:block}
+.vbadge b{font-size:10px;font-weight:700;color:var(--text);line-height:1.1}
 .orline{display:flex;align-items:center;gap:10px;margin-top:18px;color:#b5b5b5;font-size:12px;font-weight:600}
 .orline span{flex:1;height:1px;background:#ececec}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
@@ -188,11 +184,11 @@ function render(d) {
     fig.append(el("b", "", "$" + compact(done)), el("span", "", "/ $" + compact(target)));
     top.append(el("div", "kicker", "Volume"), fig);
     const row = el("div", "bar-row");
-    const track = el("div", "track"), fill = el("div", "fill"), knob = el("i", "knob");
+    const track = el("div", "vbar"), fill = el("div", "vfill"), knob = el("i", "knob");
     fill.style.width = pct + "%";
     knob.style.left = pct + "%";
     track.append(fill, knob);
-    const vip = el("div", "vip");
+    const vip = el("div", "vbadge");
     vip.innerHTML = '<svg viewBox="0 0 54 54" aria-hidden="true"><polygon points="27,6 48,22 40,48 14,48 6,22" fill="none" stroke="#FF216F" stroke-width="1.8" stroke-linejoin="round"/></svg>';
     vip.append(el("b", "", "VIP " + goal));
     row.append(track, vip);
