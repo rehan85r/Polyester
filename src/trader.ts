@@ -1,4 +1,5 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
+import { num, qty } from "./format.js";
 
 /** SOL/USDT round-trip volume trader. State lives in an Upstash/Vercel KV store so a job survives across serverless invocations. */
 const USDT = 1;
@@ -189,33 +190,25 @@ async function usdtMarkets(meta: Record<string, AssetMeta>): Promise<string[]> {
 
 const MAX_BUY_IMPACT_BPS = 15;
 
-function shortUsd(n: number): string {
-  const abs = Math.abs(n);
-  if (abs >= 1_000_000) return `$${(n / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M`;
-  if (abs >= 1_000) return `$${(n / 1_000).toFixed(1).replace(/\.0$/, "")}K`;
-  return `$${n.toFixed(0)}`;
-}
-
 /** Plain-text report of a finished or stopped job. */
-const kfmt = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : `${Math.round(n)}`);
 const elapsed = (job: Job) => `${Math.max(1, Math.round((Date.now() - new Date(job.startedAt).getTime()) / 60000))}m`;
 
 export async function jobSummary(job: Job): Promise<string> {
   const lines = [
     "📋 Market Order Summary",
     "",
-    `📊 Volume: ${kfmt(job.doneVolume)}`,
-    `🔃 Swap: ${job.legs}`,
+    `📊 Volume: ${num(job.doneVolume)}`,
+    `🔃 Swap: ${num(job.legs)}`,
     `⏳ Time: ${elapsed(job)}`
   ];
   if (job.startUsdt !== undefined && !job.holding) {
     try {
       const now = toNumber(await balanceOf("USDT"));
-      lines.push(`💵 Fees: $${Math.round(Math.max(0, job.startUsdt - now))}`);
-      lines.push(`💰 Balance: $${Math.round(now)}`);
+      lines.push(`💵 Fees: $${num(Math.max(0, job.startUsdt - now))}`);
+      lines.push(`💰 Balance: $${num(now)}`);
     } catch { /* balance unavailable */ }
   } else if (job.holding) {
-    lines.push(`Still holding: ${job.holding.amount} ${job.holding.symbol}`);
+    lines.push(`Still holding: ${qty(job.holding.amount)} ${job.holding.symbol}`);
   }
   return lines.join("\n");
 }
@@ -272,7 +265,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
       job.active = false;
       job.note = "target reached";
       await persistJob(job);
-      await notify(`✅ Completed: Volume ${kfmt(job.doneVolume)}`);
+      await notify(`✅ Completed: Volume ${num(job.doneVolume)}`);
       await notify(await jobSummary(job));
       return job;
     }
@@ -310,7 +303,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
           job.active = false;
           job.note = "balance floor reached";
           await persistJob(job);
-          await notify(`⛔ Stopped: USDT ${usdtAfter.toFixed(2)} (floor ${job.minUsdt}). Volume ${job.doneVolume.toFixed(0)}`);
+          await notify(`⛔ Stopped: USDT ${num(usdtAfter)} (floor ${num(job.minUsdt)}). Volume ${num(job.doneVolume)}`);
           await notify(await jobSummary(job));
           return job;
         }
@@ -355,7 +348,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
       if (reached > (job.milestones ?? 0) && job.doneVolume < job.targetVolume) {
         job.milestones = reached;
         await persistJob(job);
-        await notify(`🚨 Volume Update\n\n📊 Volume: ${kfmt(job.doneVolume)}\n🔃 Swap: ${reached * 25}\n⏳ Time: ${elapsed(job)}`);
+        await notify(`🚨 Volume Update\n\n📊 Volume: ${num(job.doneVolume)}\n🔃 Swap: ${num(reached * 25)}\n⏳ Time: ${elapsed(job)}`);
       }
     } catch (error) {
       job.active = false;
@@ -363,7 +356,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
       await persistJob(job);
       await sellHolding(job);
       await persistJob(job);
-      await notify(`⚠️ Error, bot stopped: ${job.note}\nVolume ${job.doneVolume.toFixed(0)} (${job.legs} swaps)${job.holding ? `\nHolding: ${job.holding.amount} ${job.holding.symbol}` : ""}`);
+      await notify(`⚠️ Error, bot stopped: ${job.note}\nVolume ${num(job.doneVolume)} (${num(job.legs)} swaps)${job.holding ? `\nHolding: ${qty(job.holding.amount)} ${job.holding.symbol}` : ""}`);
       await notify(await jobSummary(job));
       return job;
     }

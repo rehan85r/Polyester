@@ -1,4 +1,5 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
+import { num } from "./format.js";
 import { kv, addTotalVolume } from "./trader.js";
 
 /**
@@ -202,10 +203,7 @@ function applyFill(job: MakerJob, pair: Pair, side: "BUY" | "SELL", order: Order
   return usd;
 }
 
-const shortUsd = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}K` : `$${n.toFixed(0)}`);
-
 const minsSince = (iso: string) => Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-export const shortNum = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : `${Math.round(n)}`);
 
 async function usdtAvailable(): Promise<number> {
   const rows = await getPolyesterBalances();
@@ -221,17 +219,17 @@ export async function makerSummary(job: MakerJob): Promise<string> {
   const lines = [
     ...(completed ? ["✅ Limit Order Completed", "", "📋 Trading Summary"] : ["🔴 Limit Order Stopped", "", "📋 Trading Summary"]),
     "",
-    `📊 Volume: ${shortNum(job.done)}`,
-    `✅ Filled Orders: ${job.fills}`,
-    `⚠️ Canceled Orders: ${job.canceled ?? job.requotes}`
+    `📊 Volume: ${num(job.done)}`,
+    `✅ Filled Orders: ${num(job.fills)}`,
+    `⚠️ Canceled Orders: ${num(job.canceled ?? job.requotes)}`
   ];
   if (end !== undefined && job.startUsdt !== undefined) {
     // Fees = price result minus the change in USDT: start + (proceeds - cost) - end.
     const fees = Math.max(0, job.startUsdt + (job.proceeds - job.cost) - end);
-    lines.push(`💵 Fees: $${Math.round(fees)}`);
+    lines.push(`💵 Fees: $${num(fees)}`);
   }
   lines.push(`⏳ Time: ${mins}m`);
-  if (end !== undefined) lines.push(`💰 Balance: $${Math.round(end)}`);
+  if (end !== undefined) lines.push(`💰 Balance: $${num(end)}`);
   if (holding) lines.push("Still holding some token (check /balance).");
   // Error stops carry their reason inside the same message.
   if (!completed && job.note && job.note !== "stopped by user") lines.push(`⚠️ ${job.note}`);
@@ -252,14 +250,14 @@ export async function makerStatus(job: MakerJob | null, lifetime?: number): Prom
   const lines = [
     `${job.active ? "🟢 Limit Order Running" : "🔴 Limit Order Stopped"}`,
     "",
-    `📊 Volume: ${job.done.toFixed(0)} / ${job.target}`,
-    `✅ Filled Orders: ${job.fills}`,
-    `⚠️ Canceled Orders: ${job.canceled ?? job.requotes}`
+    `📊 Volume: ${num(job.done)} / ${num(job.target)}`,
+    `✅ Filled Orders: ${num(job.fills)}`,
+    `⚠️ Canceled Orders: ${num(job.canceled ?? job.requotes)}`
   ];
   const fees = await runningFees(job);
-  if (fees !== undefined) lines.push(`💵 Fees: $${Math.round(fees)}`);
+  if (fees !== undefined) lines.push(`💵 Fees: $${num(fees)}`);
   lines.push(`⏳ Time: ${minsSince(job.startedAt)}m`);
-  if (lifetime !== undefined) lines.push(`🤖 Bot Lifetime Volume: $${shortNum(lifetime)}`);
+  if (lifetime !== undefined) lines.push(`🤖 Bot Lifetime Volume: $${num(lifetime)}`);
   if (job.note) lines.push(`Note: ${job.note}`);
   return lines.join("\n");
 }
@@ -429,10 +427,10 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
       try {
         if (job.startUsdt !== undefined) {
           const nowUsdt = await usdtAvailable();
-          feeLine = `\n💵 Fees: $${Math.round(Math.max(0, job.startUsdt + (job.proceeds - job.cost) - nowUsdt))}`;
+          feeLine = `\n💵 Fees: $${num(Math.max(0, job.startUsdt + (job.proceeds - job.cost) - nowUsdt))}`;
         }
       } catch { /* balance is optional */ }
-      await notify(`🚨 Volume Update\n\n📊 Volume: ${job.done.toFixed(0)}\n✅ Filled Orders: ${reached * 25}${feeLine}\n⏳ Time: ${minsSince(job.startedAt)}m`);
+      await notify(`🚨 Volume Update\n\n📊 Volume: ${num(job.done)}\n✅ Filled Orders: ${num(reached * 25)}${feeLine}\n⏳ Time: ${minsSince(job.startedAt)}m`);
     }
     await persist(job);
   }
@@ -467,7 +465,7 @@ export async function startMakerJob(target: number, symbol: string | "AUTO", ord
   if (!first) throw new Error(auto ? "No liquid USDT pair is available right now. Try again in a minute." : `Unknown pair ${symbol}`);
   if (orderUsd > 0) {
     const minNotional = Number(first.minNotionalQuote) || 10;
-    if (orderUsd < minNotional * 1.1) throw new Error(`Order size must be at least $${(minNotional * 1.1).toFixed(0)}.`);
+    if (orderUsd < minNotional * 1.1) throw new Error(`Order size must be at least $${num(Math.ceil(minNotional * 1.1))}.`);
   }
   const job: MakerJob = {
     active: true, symbol: first.symbol, auto, lastSymbol: undefined, target, done: 0, fills: 0, orderUsd, phase: "BUY", holdScaled: "0",
