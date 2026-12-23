@@ -40,7 +40,7 @@ body{background:var(--bg);color:var(--text);font:500 14px/1.5 InterVariable,Inte
 .menu-btn svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
 main{flex:1;min-width:0;max-width:1080px;margin:0;padding:20px 20px calc(40px + env(safe-area-inset-bottom))}
 header{height:50px;display:flex;align-items:center;gap:5px;padding:0 20px;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:40}
-.header-brand{display:flex;align-items:center;gap:10px;min-width:0}
+.header-brand{display:flex;align-items:center;gap:5px;min-width:0}
 .logo{width:40px;height:40px;flex:none;display:block}
 .logo svg{width:40px;height:40px;display:block}
 h1{font-size:20px;font-weight:700;letter-spacing:-.4px}
