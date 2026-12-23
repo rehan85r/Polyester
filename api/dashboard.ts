@@ -43,7 +43,7 @@ button:active{transform:translateY(1px)}
 </head>
 <body>
 <form class="card" method="post" action="/dashboard">
-<div class="brand"><div class="logo">${LOGO}</div><div><h1>polyester</h1><div class="sub">Sign in to the dashboard</div></div></div>
+<div class="brand"><div class="logo">${LOGO}</div><div><h1>Polyester</h1><div class="sub">Sign in to the dashboard</div></div></div>
 ${failed ? `<div class="error">That password is not correct.</div>` : ""}
 <label for="username">Username</label>
 <input id="username" name="username" autocomplete="username" required>
