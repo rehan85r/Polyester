@@ -56,6 +56,7 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .pill{font-size:11.5px;font-weight:700;border-radius:99px;padding:5px 11px;background:#F7F7F7;color:var(--muted);white-space:nowrap}
 .pill.on{background:#ecfdf5;color:#047857}
 .pill.gold{background:#fff0f6;color:var(--pink)}
+.pill.ink{color:var(--text)}
 .hero{background:#fff;border-color:rgba(255,33,111,.18);padding:15px 22px 24px 15px}
 .who{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .who img{width:40px;height:40px;border-radius:50%;object-fit:cover;display:block;flex:none;box-shadow:0 0 0 1px var(--line)}
@@ -167,8 +168,8 @@ function render(d) {
   else {
     hero.append(el("div", "big", money(acc.lifetime.volume)));
     const chips = el("div", "chips");
-    if (acc.lifetime.since) chips.append(el("span", "pill", "Since " + dayName(acc.lifetime.since.slice(0, 10))));
-    if (d.vip) chips.append(el("span", "pill gold", "VIP " + d.vip.tier));
+    chips.append(el("span", "pill gold", "Checkpoint 4"));
+    chips.append(el("span", "pill ink", "Since 20 Dec 2026"));
     hero.append(chips);
     const tiles = el("div", "tiles wide");
     for (const [label, value] of [["Today", money(acc.today.volume)], ["Last 30 days", money(acc.month.volume)], ["Total trades", whole(acc.lifetime.trades)], ["Total fees", money(acc.lifetime.fees)]]) {
