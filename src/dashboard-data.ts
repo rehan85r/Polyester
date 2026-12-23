@@ -33,8 +33,7 @@ async function vip() {
     volume: Number(r.settledVolume30dUsd ?? 0),
     portfolio: Number(r.averageAop30dUsd ?? 0),
     nextTier: r.nextTierThresholds?.tier,
-    nextVolume: Number(r.nextTierThresholds?.volumeThresholdUsd ?? 0),
-    nextEquity: Number(r.nextTierThresholds?.aopThresholdUsd ?? r.nextTierThresholds?.portfolioThresholdUsd ?? 0)
+    nextVolume: Number(r.nextTierThresholds?.volumeThresholdUsd ?? 0)
   };
 }
 
