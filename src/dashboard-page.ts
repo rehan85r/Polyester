@@ -40,8 +40,9 @@ body{background:var(--bg);color:var(--text);font:500 14px/1.5 InterVariable,Inte
 .menu-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
 main{flex:1;min-width:0;max-width:1080px;margin:0;padding:20px 20px calc(40px + env(safe-area-inset-bottom))}
 header{display:flex;align-items:center;gap:12px;margin-bottom:22px}
-.logo{width:44px;height:44px;flex:none;display:block}
-.logo svg{width:44px;height:44px;display:block}
+.header-brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:40px;height:40px;flex:none;display:block}
+.logo svg{width:40px;height:40px;display:block}
 h1{font-size:20px;font-weight:700;letter-spacing:-.4px}
 .sub{color:var(--muted);font-size:12.5px;font-weight:500;margin-top:1px}
 .live{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:99px;padding:7px 12px;box-shadow:var(--shadow);white-space:nowrap}
@@ -103,7 +104,6 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 <body>
 <div class="shell">
 <aside class="side" id="side">
-<div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 1080 1080" xmlns="http://www.w3.org/2000/svg"><path d="M695.411 668.917C688.302 672.37 681.057 668.578 679.838 661.13L679.771 661.062C662.099 553 625.198 447.036 572.521 348.927C568.932 342.156 570.422 333.896 576.041 331.323C629.057 306.135 712.745 348.047 755.672 440.469C798.937 532.891 766.708 636.146 695.411 668.917Z" fill="#FF216F"/><path d="M215 540C215 360.505 360.505 215 540 215C719.495 215 865 360.505 865 540C865 719.495 719.495 865 540 865C360.505 865 215 719.495 215 540ZM430.245 581.505C482.651 704.938 606.286 770.479 706.427 727.958C806.568 685.438 845.297 550.901 792.891 427.536C740.484 304.104 616.849 238.562 516.708 281.083C416.568 323.604 377.839 458.141 430.245 581.505Z" fill-rule="evenodd" clip-rule="evenodd" fill="#FF216F"/></svg></div><div><strong>polyester</strong><span>Testnet</span></div></div>
 <nav class="nav" id="nav">
 <button class="navbtn on" type="button" data-nav="all"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</button>
 <button class="navbtn" type="button" data-nav="volume"><svg viewBox="0 0 24 24"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l4-5 3 3 5-7"/></svg>Volume</button>
@@ -118,7 +118,7 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 <main>
 <header>
 <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-<div><h1 id="pageTitle">Overview</h1><div class="sub">Testnet portfolio</div></div>
+<div class="header-brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 1080 1080" xmlns="http://www.w3.org/2000/svg"><path d="M695.411 668.917C688.302 672.37 681.057 668.578 679.838 661.13L679.771 661.062C662.099 553 625.198 447.036 572.521 348.927C568.932 342.156 570.422 333.896 576.041 331.323C629.057 306.135 712.745 348.047 755.672 440.469C798.937 532.891 766.708 636.146 695.411 668.917Z" fill="#FF216F"/><path d="M215 540C215 360.505 360.505 215 540 215C719.495 215 865 360.505 865 540C865 719.495 719.495 865 540 865C360.505 865 215 719.495 215 540ZM430.245 581.505C482.651 704.938 606.286 770.479 706.427 727.958C806.568 685.438 845.297 550.901 792.891 427.536C740.484 304.104 616.849 238.562 516.708 281.083C416.568 323.604 377.839 458.141 430.245 581.505Z" fill-rule="evenodd" clip-rule="evenodd" fill="#FF216F"/></svg></div><div><h1>polyester</h1><div class="sub">Testnet portfolio</div></div></div>
 <div class="live" id="live"><span class="dot"></span><span id="updated">Loading</span></div>
 </header>
 <div id="content"><section class="skel wide"></section><section class="skel wide"></section><section class="skel"></section><section class="skel"></section></div>
@@ -142,12 +142,9 @@ const pctOf = (a, b) => b > 0 ? Math.min(100, a / b * 100) : 0;
 const missing = s => s.append(el("div", "sub", "Could not load this section."));
 let selected = null;
 let view = "all";
-const titles = { all: "Overview", volume: "Volume", bot: "Bot", activity: "Activity", vip: "VIP", balances: "Balances" };
 function pane(node, name) { if (node) node.dataset.pane = name; return node; }
 function applyView() {
   document.body.dataset.view = view;
-  const title = document.getElementById("pageTitle");
-  if (title) title.textContent = titles[view] || "Overview";
   for (const b of document.querySelectorAll(".navbtn")) b.classList.toggle("on", b.dataset.nav === view);
   for (const s of document.querySelectorAll("[data-pane]")) s.hidden = view !== "all" && s.dataset.pane !== view;
 }
