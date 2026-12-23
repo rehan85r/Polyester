@@ -1,8 +1,23 @@
-import type { Intent } from "./nl.js";
 import { kv } from "./trader.js";
 
+type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
+type Message = { role: "system" | "user" | "assistant" | "tool"; content: string | null; tool_calls?: ToolCall[]; tool_call_id?: string };
 type Turn = { role: "user" | "assistant"; content: string };
 const HISTORY_KEY = "polyester:chat:history";
+const DEFAULT_MODEL = "anthropic/claude-haiku-5.5";
+const MAX_ROUNDS = 5;
+
+export type Action =
+  | { kind: "limit"; target: number }
+  | { kind: "market"; target: number; solOnly: boolean }
+  | { kind: "swap"; amount: number | "all"; from: string; to: string }
+  | { kind: "stop" }
+  | { kind: "claim" };
+
+/** Read-only lookups the agent may call as often as it needs. Each returns plain text for the model. */
+export type Readers = Record<"get_balances" | "get_vip_status" | "get_bot_status" | "get_price", (args: Record<string, unknown>) => Promise<string>>;
+
+export type AgentResult = { reply?: string; action?: Action };
 
 async function loadHistory(): Promise<Turn[]> {
   try {
@@ -15,103 +30,108 @@ async function loadHistory(): Promise<Turn[]> {
 
 async function saveHistory(history: Turn[]): Promise<void> {
   try {
-    await kv(["SET", HISTORY_KEY, JSON.stringify(history.slice(-10)), "EX", "86400"]);
+    await kv(["SET", HISTORY_KEY, JSON.stringify(history.slice(-16)), "EX", "86400"]);
   } catch {
     // History is a convenience only.
   }
 }
 
-/** AI fallback (OpenRouter). Replies conversationally, or turns a trading request into a structured intent; trades still need a button confirmation. */
-export async function aiParse(text: string, symbols: string[]): Promise<Intent | null> {
+const tool = (name: string, description: string, properties: Record<string, unknown> = {}, required: string[] = []) => ({
+  type: "function",
+  function: { name, description, parameters: { type: "object", properties, required } }
+});
+
+const TOOLS = [
+  tool("get_balances", "Current Polyester balances."),
+  tool("get_vip_status", "VIP tier, exact 30-day trading volume, average portfolio, next tier requirement and this bot's lifetime volume."),
+  tool("get_bot_status", "Whether a volume job is running and its progress."),
+  tool("get_price", "Live best bid and ask of an asset against USDT.", { asset: { type: "string" } }, ["asset"]),
+  tool("start_limit_volume", "Start a volume job with post-only limit orders.", { target_usd: { type: "number" } }, ["target_usd"]),
+  tool("start_market_volume", "Start a volume job with market swaps.", { target_usd: { type: "number" }, sol_only: { type: "boolean" } }, ["target_usd"]),
+  tool("swap", "Swap one asset for another now.", { amount: { type: ["number", "string"], description: "Amount of from_asset, or \"all\"" }, from_asset: { type: "string" }, to_asset: { type: "string" } }, ["amount", "from_asset", "to_asset"]),
+  tool("stop_job", "Stop the running volume job."),
+  tool("claim_daily_reward", "Claim today's daily reward.")
+];
+
+function toAction(name: string, args: Record<string, unknown>, symbols: string[]): Action | null {
+  const target = Number(args.target_usd);
+  const validTarget = Number.isFinite(target) && target > 0 && target <= 1e8;
+  if (name === "start_limit_volume") return validTarget ? { kind: "limit", target } : null;
+  if (name === "start_market_volume") return validTarget ? { kind: "market", target, solOnly: args.sol_only === true } : null;
+  if (name === "stop_job") return { kind: "stop" };
+  if (name === "claim_daily_reward") return { kind: "claim" };
+  if (name === "swap") {
+    const allowed = new Set(symbols.map((symbol) => symbol.toUpperCase()));
+    const from = String(args.from_asset ?? "").toUpperCase();
+    const to = String(args.to_asset ?? "").toUpperCase();
+    const amount = String(args.amount).toLowerCase() === "all" ? "all" : Number(args.amount);
+    if (!allowed.has(from) || !allowed.has(to) || from === to) return null;
+    if (amount !== "all" && !(Number.isFinite(amount) && amount > 0)) return null;
+    return { kind: "swap", amount, from, to };
+  }
+  return null;
+}
+
+/**
+ * Tool-calling agent on OpenRouter. It reads account data as needed and answers in text,
+ * or picks one trading action which the caller then runs. Returns null without an API key.
+ */
+export async function runAgent(text: string, symbols: string[], readers: Readers): Promise<AgentResult | null> {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) return null;
-  const model = process.env.OPENROUTER_MODEL ?? "google/gemini-2.5-flash-lite";
+  const model = process.env.OPENROUTER_MODEL ?? DEFAULT_MODEL;
   const system = [
-    "You are a friendly, general-purpose AI assistant (like ChatGPT, Gemini or Claude) living inside a private Telegram bot. The bot can also trade on the user's Polyester TESTNET account (play money), but you are NOT limited to trading: answer any question on any topic, explain things, brainstorm, write, translate, and keep replies short and clear. Never say you can only help with trading.",
-    "Language: always reply in English, even if the user writes Roman Urdu or another language, unless they explicitly ask you to switch. Keep it short and do not use heavy formatting.",
-    "You do not have access to the user's Polyester account details such as VIP level, fee tier, rewards, volume or prices. If asked, say plainly you can't see that from here and tell them where to look in the Polyester app, or answer the general part of the question.",
-    "You must output ONE JSON object only, no text outside it.",
-    'For normal conversation or questions: {"kind":"chat","reply":"<your answer>"}.',
-    'For a trading request use one of: {"kind":"swap","amount":<positive number or "all">,"from":"SYMBOL","to":"SYMBOL"} | {"kind":"volume","target":<positive number>,"solOnly":<boolean>} | {"kind":"stop"} | {"kind":"status"} | {"kind":"balance"} | {"kind":"claim"} | {"kind":"vip"} (user asks for their Polyester account VIP tier / 30-day volume).',
-    `Allowed symbols: ${symbols.join(", ")}.`,
-    'Numbers: k=1000, m=1000000, lakh=100000. "sab", "all", "max" mean amount "all". "from" is the asset sold/spent, "to" the asset bought (e.g. "1k USDT ke BTC le lo" = swap 1000 USDT to BTC).',
-    '"volume" means running a trading-volume job of a target size. Use solOnly true only if the user says SOL only.',
-    "The bot asks the user to confirm swaps and volume jobs with buttons, so never claim a trade has already happened. You cannot see live balances or prices; for balances use the balance action; for prices or market views say you do not have live data.",
-    'If a trading request is unclear (missing amount or asset), ask a short clarifying question using {"kind":"chat","reply":"..."}.'
+    "You are a smart, friendly AI assistant inside the user's private Telegram bot, as capable and general as ChatGPT or Claude. Answer anything: questions, explanations, ideas, writing, translation, maths. You also run the user's Polyester TESTNET account (play money) through your tools.",
+    "Language: reply in English even if the user writes Roman Urdu or another language, unless they ask you to switch. Be concise and natural. Telegram shows plain text, so no Markdown symbols such as ** or #.",
+    "For anything about the account, the bot or prices, call a tool and answer from its result. Never invent numbers. Give full figures with all digits when asked.",
+    "Call a trading tool only when the user clearly asks you to do that now. A question about trading (how, what if, should I) is not a request to trade. If the amount, asset or order type is missing, ask a short question instead. The user does not want confirmation prompts for clear requests.",
+    "When you call a trading tool the bot runs it and sends its own progress messages. Never claim a trade happened unless a tool result or an earlier bot message says so.",
+    "You have no web search, so say so for news or other live information that no tool gives.",
+    `Asset symbols: ${symbols.join(", ")}. k=1000, m=1000000, lakh=100000. "sab", "all", "max" mean all.`
   ].join("\n");
   const history = await loadHistory();
-  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model,
-      temperature: 0.4,
-      max_tokens: 500,
-      messages: [{ role: "system", content: system }, ...history, { role: "user", content: text.slice(0, 800) }]
-    }),
-    signal: AbortSignal.timeout(25_000)
-  });
-  if (!response.ok) throw new Error(`OpenRouter HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
-  const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  const content = payload.choices?.[0]?.message?.content ?? "";
-  const match = content.match(/\{[\s\S]*\}/);
-  if (!match) {
-    // The model answered in plain text: treat it as a chat reply.
-    const reply = content.trim().slice(0, 3500);
-    if (!reply) return null;
-    await saveHistory([...history, { role: "user", content: text }, { role: "assistant", content: reply }]);
-    return { kind: "chat", reply };
-  }
-  let parsed: Record<string, unknown>;
-  try { parsed = JSON.parse(match[0]) as Record<string, unknown>; } catch { return null; }
-  const intent = validate(parsed, symbols);
-  if (intent) {
-    const summary = intent.kind === "chat" ? intent.reply : `[${JSON.stringify(intent)}]`;
-    await saveHistory([...history, { role: "user", content: text }, { role: "assistant", content: summary }]);
-  }
-  return intent;
-}
+  const messages: Message[] = [{ role: "system", content: system }, ...history, { role: "user", content: text.slice(0, 2000) }];
+  const remember = (answer: string) => saveHistory([...history, { role: "user", content: text.slice(0, 2000) }, { role: "assistant", content: answer }]);
+  const deadline = Date.now() + 45_000;
 
-function validate(value: Record<string, unknown>, symbols: string[]): Intent | null {
-  const allowed = new Set(symbols.map((symbol) => symbol.toUpperCase()));
-  switch (value.kind) {
-    case "swap": {
-      const from = String(value.from ?? "").toUpperCase();
-      const to = String(value.to ?? "").toUpperCase();
-      const amount = value.amount === "all" ? "all" : Number(value.amount);
-      if (!allowed.has(from) || !allowed.has(to) || from === to) return null;
-      if (amount !== "all" && !(Number.isFinite(amount) && amount > 0)) return null;
-      return { kind: "swap", amount, from, to };
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model, max_tokens: 1500, reasoning: { effort: "low" }, messages, tools: TOOLS }),
+      signal: AbortSignal.timeout(Math.max(1_000, deadline - Date.now()))
+    });
+    if (!response.ok) throw new Error(`OpenRouter HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
+    const payload = (await response.json()) as { choices?: Array<{ message?: Message }> };
+    const message = payload.choices?.[0]?.message;
+    if (!message) return null;
+    const calls = message.tool_calls ?? [];
+    if (!calls.length) {
+      const reply = (message.content ?? "").trim().slice(0, 4000);
+      if (!reply) return null;
+      await remember(reply);
+      return { reply };
     }
-    case "volume": {
-      const target = Number(value.target);
-      if (!Number.isFinite(target) || target <= 0 || target > 1e8) return null;
-      return { kind: "volume", target, solOnly: value.solOnly === true };
+    messages.push(message);
+    for (const call of calls) {
+      const name = call.function.name;
+      let args: Record<string, unknown> = {};
+      try { args = JSON.parse(call.function.arguments || "{}") as Record<string, unknown>; } catch { /* handled as missing arguments */ }
+      let result: string;
+      if (name in readers) {
+        try { result = await readers[name as keyof Readers](args); }
+        catch (error) { result = `Failed: ${error instanceof Error ? error.message : String(error)}`; }
+      } else {
+        const action = toAction(name, args, symbols);
+        // One action per message: run the first valid one and end the turn.
+        if (action) {
+          await remember(`(I ran: ${JSON.stringify(action)})`);
+          return { action };
+        }
+        result = "Invalid arguments. Ask the user for the missing or correct details.";
+      }
+      messages.push({ role: "tool", tool_call_id: call.id, content: result });
     }
-    case "chat": {
-      const reply = String(value.reply ?? "").trim().slice(0, 3500);
-      return reply ? { kind: "chat", reply } : null;
-    }
-    case "stop":
-    case "status":
-    case "balance":
-    case "claim":
-    case "vip":
-      return { kind: value.kind };
-    default:
-      return null;
   }
-}
-
-export type Pending = { intent: Intent; label: string };
-
-export async function savePending(id: string, pending: Pending): Promise<void> {
-  await kv(["SET", `polyester:pending:${id}`, JSON.stringify(pending), "EX", "300"]);
-}
-
-export async function takePending(id: string): Promise<Pending | null> {
-  const raw = await kv(["GET", `polyester:pending:${id}`]);
-  if (typeof raw !== "string") return null;
-  await kv(["DEL", `polyester:pending:${id}`]);
-  return JSON.parse(raw) as Pending;
+  return { reply: "Sorry, I could not finish that. Please ask again more simply." };
 }

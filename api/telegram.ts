@@ -3,14 +3,13 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
 import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, sellHolding, addTotalVolume, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
-import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, sellOnStop, shortNum, parseAmount, startMakerJob } from "../src/maker.js";
+import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, sellOnStop, shortNum, parseAmount, startMakerJob, livePrice } from "../src/maker.js";
 import { parseIntent, type Intent } from "../src/nl.js";
-import { aiParse, savePending, takePending } from "../src/ai.js";
+import { runAgent, type Action, type Readers } from "../src/ai.js";
 
 type VercelRequest = IncomingMessage & { body?: unknown };
 type TelegramUpdate = {
   message?: { text?: string; chat?: { id?: number } };
-  callback_query?: { id?: string; data?: string; message?: { chat?: { id?: number } } };
 };
 
 const CHUNK_MS = 230_000;
@@ -21,17 +20,27 @@ function equal(a: string | undefined, b: string | undefined): boolean {
   return timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
-type Button = { text: string; callback_data: string };
-
-async function send(text: string, buttons?: Button[]): Promise<void> {
+async function send(text: string): Promise<void> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
   if (!token || !chatId) return;
   await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text, ...(buttons ? { reply_markup: { inline_keyboard: [buttons] } } : {}) })
+    body: JSON.stringify({ chat_id: chatId, text })
   });
+}
+
+/** Shows "typing..." while the agent thinks. */
+async function typing(): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return;
+  await fetch(`https://api.telegram.org/bot${token}/sendChatAction`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, action: "typing" })
+  }).catch(() => undefined);
 }
 
 async function chain(host: string): Promise<void> {
@@ -171,24 +180,47 @@ async function runSwap(amount: number | "all", from: string, to: string): Promis
   await send(`✅ Done: ${text} ${from} → ${toNumber(received)} ${to}`);
 }
 
-async function execute(intent: Intent, host: string): Promise<void> {
-  if (intent.kind === "swap") return runSwap(intent.amount, intent.from, intent.to);
-  if (intent.kind === "volume") return command(`/market ${intent.target}${intent.solOnly ? " 100 sol" : ""}`, host);
-  if (intent.kind === "stop") return command("/stop", host);
-  if (intent.kind === "status") return command("/status", host);
-  if (intent.kind === "balance") return command("/balance", host);
-  if (intent.kind === "claim") return command("/claim", host);
-  if (intent.kind === "vip") return command("/vip", host);
+const readers: Readers = {
+  get_balances: async () => {
+    const rows = await getPolyesterBalances();
+    return rows.filter((row) => Number(row.available) > 0 || Number(row.reserved) > 0)
+      .map((row) => `${row.symbol}: available ${row.available}, reserved ${row.reserved}`).join("\n") || "No balances.";
+  },
+  get_vip_status: async () => {
+    const r = await polyesterConnectRpc<Record<string, unknown>>("vip.v1.VIPService/GetVIPStatus", {});
+    return JSON.stringify({ ...r, botLifetimeVolumeUsd: Math.round(await totalVolume()) });
+  },
+  get_bot_status: async () => {
+    const mj = await loadMakerJob();
+    if (mj?.active) return makerStatus(mj, await totalVolume());
+    const job = await loadJob();
+    if (job?.active) return statusText(job);
+    return `No job is running. Bot lifetime volume: ${Math.round(await totalVolume())} USD.`;
+  },
+  get_price: async (args) => {
+    const asset = String(args.asset ?? "").toUpperCase();
+    const price = await livePrice(asset);
+    return price ? `${asset}-USDT best bid ${price.bid}, best ask ${price.ask}` : `No live price for ${asset}.`;
+  }
+};
+
+async function perform(action: Action, host: string): Promise<void> {
+  if (action.kind === "swap") return runSwap(action.amount, action.from, action.to);
+  if (action.kind === "limit") return command(`/limit ${action.target} auto all`, host);
+  if (action.kind === "market") return command(`/market ${action.target}${action.solOnly ? " 100 sol" : ""}`, host);
+  return command(`/${action.kind}`, host);
 }
 
-async function answerCallback(id: string | undefined, text: string): Promise<void> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  if (!token || !id) return;
-  await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ callback_query_id: id, text })
-  });
+/** Short exact commands, handled without the AI. Everything else goes to the agent. */
+const EXACT = /^\s*(stop|status|balance|claim|vip)\s*$/i;
+
+/** Rule-based handling, used when there is no AI key or the AI call fails. */
+async function byRules(intent: Intent, host: string): Promise<boolean> {
+  if (intent.kind === "swap") await runSwap(intent.amount, intent.from, intent.to);
+  else if (intent.kind === "volume") await command(`/market ${intent.target}`, host);
+  else if (intent.kind === "stop" || intent.kind === "status" || intent.kind === "balance" || intent.kind === "claim" || intent.kind === "vip") await command(`/${intent.kind}`, host);
+  else return false;
+  return true;
 }
 
 async function command(text: string, host: string): Promise<void> {
@@ -196,37 +228,22 @@ async function command(text: string, host: string): Promise<void> {
     const lv = /^\s*(?:limit|maker)\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
     if (lv) return command(`/limit ${lv[1].replace(/\s+/g, "")} auto all`, host);
     const mv = /^\s*market\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
-    if (mv) return command(`volume ${mv[1].replace(/\s+/g, "")}`, host);
-    const intent = parseIntent(text, Object.keys(await assetMeta()));
-    if (intent.kind === "swap") return runSwap(intent.amount, intent.from, intent.to);
-    if (intent.kind === "volume") return command(`/market ${intent.target}${/\bsol\b/i.test(text) ? " 100 sol" : ""}`, host);
-    if (intent.kind === "stop") return command("/stop", host);
-    if (intent.kind === "status") return command("/status", host);
-    if (intent.kind === "balance") return command("/balance", host);
-    if (intent.kind === "claim") return command("/claim", host);
-    if (intent.kind === "vip") return command("/vip", host);
-    let ai: Intent | null = null;
+    if (mv) return command(`/market ${parseAmount(mv[1].replace(/\s+/g, ""))}`, host);
+    const exact = EXACT.exec(text);
+    if (exact) return command(`/${exact[1].toLowerCase()}`, host);
+    const symbols = Object.keys(await assetMeta());
+    let failure = "";
     try {
-      ai = await aiParse(text, Object.keys(await assetMeta()));
+      await typing();
+      const result = await runAgent(text, symbols, readers);
+      if (result?.action) return perform(result.action, host);
+      if (result?.reply) return send(result.reply);
     } catch (error) {
-      await send(`⚠️ AI error: ${error instanceof Error ? error.message : error}`);
+      failure = error instanceof Error ? error.message : String(error);
     }
-    if (ai && ai.kind === "chat") return send(ai.reply);
-    if (ai && ai.kind !== "unknown") {
-      if (ai.kind === "swap" || ai.kind === "volume") {
-        const id = Math.random().toString(36).slice(2, 10);
-        const label = ai.kind === "swap"
-          ? `${ai.amount === "all" ? "Sab" : ai.amount} ${ai.from} → ${ai.to} swap`
-          : `${ai.target} volume job${ai.solOnly ? " (SOL/USDT only)" : " (all USDT pairs)"}`;
-        await savePending(id, { intent: ai, label });
-        return send(`🤖 I understood: ${label}\nConfirm?`, [
-          { text: "✅ Confirm", callback_data: `ok:${id}` },
-          { text: "❌ Cancel", callback_data: `no:${id}` }
-        ]);
-      }
-      return execute(ai, host);
-    }
-    return send("I did not understand. Try:\n• swap 1k USDT to BTC\n• volume 1M\n• stop / status / balance / claim / vip");
+    if (await byRules(parseIntent(text, symbols), host)) return;
+    if (failure) return send(`⚠️ AI error: ${failure}`);
+    return send("I did not understand. Try:\n• swap 1k USDT to BTC\n• market volume 1M\n• stop / status / balance / claim / vip");
   }
   const [raw, ...args] = text.trim().split(/\s+/);
   const name = raw.split("@")[0].toLowerCase();
@@ -337,21 +354,6 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
   }
 
   const update = (req.body ?? {}) as TelegramUpdate;
-  const callback = update.callback_query;
-  if (callback) {
-    res.statusCode = 200;
-    res.end("ok");
-    if (String(callback.message?.chat?.id) !== process.env.TELEGRAM_CHAT_ID) return;
-    waitUntil((async () => {
-      const [action, id] = String(callback.data ?? "").split(":");
-      await answerCallback(callback.id, action === "ok" ? "Working..." : "Cancel");
-      const pending = id ? await takePending(id) : null;
-      if (!pending) return send("This request expired (5 minutes). Please send it again.");
-      if (action !== "ok") return send("❌ Cancelled.");
-      return execute(pending.intent, host);
-    })().catch((error) => send(`⚠️ ${error instanceof Error ? error.message : error}`)));
-    return;
-  }
   const text = update.message?.text;
   const chatId = update.message?.chat?.id;
   res.statusCode = 200;

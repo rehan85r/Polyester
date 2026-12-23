@@ -87,6 +87,14 @@ async function getPair(symbol: string): Promise<NamedPair> {
   return pair;
 }
 
+/** Live best bid / best ask in USDT for one asset, or null if there is no book. */
+export async function livePrice(asset: string): Promise<{ bid: number; ask: number } | null> {
+  const pair = (await getPairs()).find((p) => p.symbol === `${asset}-USDT` || (p.baseAsset === asset && p.quoteAsset === "USDT"));
+  if (!pair) return null;
+  const top = await topOfBook(pair);
+  return top ? { bid: Number(top.bid) / 1e9, ask: Number(top.ask) / 1e9 } : null;
+}
+
 /** Tightest spread among liquid, enabled USDT pairs (stable-stable excluded). Skips the pair just used when another is close. */
 async function pickPair(pairs: NamedPair[], last?: string): Promise<NamedPair | null> {
   const candidates = pairs.filter((p) => tradable(p) && p.quoteAsset === "USDT" && p.baseAsset !== "USDC");
