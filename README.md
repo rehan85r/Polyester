@@ -49,6 +49,10 @@ Open your bot in Telegram and send `/balance`, then `/vip`. If `/balance` answer
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis (added automatically when connected) |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | AI agent. The model defaults to `anthropic/claude-haiku-5.5`; set `OPENROUTER_MODEL` to use another one that supports tools |
 
+## Web dashboard (read-only)
+
+Add `DASHBOARD_PASSWORD` (8+ characters) in Vercel, redeploy, then open `https://<your-project>.vercel.app/dashboard`. Any username works. It shows the running job, account volume, VIP progress and balances. It cannot trade.
+
 ## Troubleshooting
 
 - **Bot does not answer:** check the webhook link returned "Webhook was set", the secret has no special characters, and you redeployed after setting variables.

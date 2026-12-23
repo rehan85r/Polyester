@@ -7,12 +7,27 @@
       "config": {
         "maxDuration": 300
       }
+    },
+    {
+      "src": "api/dashboard.ts",
+      "use": "@vercel/node",
+      "config": {
+        "maxDuration": 30
+      }
     }
   ],
   "routes": [
     {
       "src": "/api/telegram",
       "dest": "/api/telegram.ts"
+    },
+    {
+      "src": "/dashboard",
+      "dest": "/api/dashboard.ts"
+    },
+    {
+      "src": "/api/dashboard",
+      "dest": "/api/dashboard.ts"
     }
   ]
 }
