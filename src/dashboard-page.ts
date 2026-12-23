@@ -36,8 +36,8 @@ body{background:var(--bg);color:var(--text);font:500 14px/1.5 InterVariable,Inte
 .navbtn.on:hover{background:#fff0f6}
 .side-foot{margin-top:auto;padding:12px 10px 4px;color:var(--muted);font-size:11.5px;font-weight:600}
 .backdrop{display:none}
-.menu-btn{display:none;width:40px;height:40px;border:0;border-radius:12px;background:transparent;color:var(--text);cursor:pointer;place-items:center}
-.menu-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+.menu-btn{display:none;width:30px;height:30px;border:0;border-radius:12px;background:transparent;color:var(--text);cursor:pointer;place-items:center}
+.menu-btn svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
 main{flex:1;min-width:0;max-width:1080px;margin:0;padding:20px 20px calc(40px + env(safe-area-inset-bottom))}
 header{height:60px;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:40}
 .header-brand{display:flex;align-items:center;gap:10px;min-width:0}
