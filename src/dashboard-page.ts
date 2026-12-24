@@ -1,3 +1,4 @@
+import { AGENT_AVATAR } from "./dashboard-avatar.js";
 export const PAGE = `<!doctype html>
 <html lang="en">
 <head>
@@ -72,6 +73,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .with-icon{display:flex;align-items:center;gap:6px}
 .vicon{width:16px;height:16px;flex:none;display:grid;place-items:center;color:var(--muted)}
 .vicon svg{width:16px;height:16px;display:block}
+.avatar{display:inline-block;width:40px;height:40px;margin:-6px 10px 0 0;vertical-align:middle;border-radius:50%;background:url(${AGENT_AVATAR}) center/cover}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .chips .pill{background:#F7F7F7;border:1px solid var(--line)}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -126,7 +128,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 <nav class="nav" id="nav">
 <button class="navbtn on" type="button" data-nav="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>Overview</button>
 <button class="navbtn" type="button" data-nav="volume"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>Volume</button>
-<button class="navbtn" type="button" data-nav="bot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>Bot</button>
+<button class="navbtn" type="button" data-nav="bot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>Agent</button>
 <button class="navbtn" type="button" data-nav="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Activity</button>
 <button class="navbtn" type="button" data-nav="vip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg>VIP</button>
 <button class="navbtn" type="button" data-nav="balances"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Balances</button>
@@ -219,7 +221,10 @@ function render(d) {
   }
 
   const j = d.bot && d.bot.job;
-  const bot = pane(card("Trading bot", "wide", !d.bot ? "" : j ? "Running" : "Idle", j ? "on" : ""), "bot");
+  const bot = pane(card("Trading Agent", "wide", !d.bot ? "" : j ? "Running" : "Idle", j ? "on" : ""), "bot");
+    const face = el("span", "avatar");
+    face.setAttribute("aria-hidden", "true");
+    bot.querySelector("h2").prepend(face);
   if (!d.bot) missing(bot);
   else {
     if (!j) {
@@ -233,7 +238,7 @@ function render(d) {
       if (j.canceled !== undefined) row(bot, "Canceled orders", whole(j.canceled));
       row(bot, "Running time", whole(Math.max(1, (Date.now() - new Date(j.startedAt)) / 60000)) + " min");
     }
-    row(bot, "Bot lifetime volume", money(d.bot.lifetime));
+    row(bot, "Agent lifetime volume", money(d.bot.lifetime));
   }
 
   if (d.daily) {
