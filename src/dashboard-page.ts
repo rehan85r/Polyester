@@ -67,7 +67,7 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .vfill{position:absolute;left:0;top:0;height:8px;width:0;border-radius:99px;background:#FF216F}
 .knob{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #FF216F;box-shadow:0 0 0 4px rgba(255,33,111,.16);transform:translate(-50%,-50%)}
 .vbadge{width:50px;height:50px;flex:none;border-radius:50%;border:1.5px solid #FF216F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 0 0 6px rgba(255,33,111,.1)}
-.vbadge svg{width:16px;height:16px;display:block}
+.vbadge svg{width:16px;height:16px;display:block;color:#FF216F}
 .vbadge b{font-size:10px;font-weight:700;color:var(--text);line-height:1.1}
 .with-icon{display:flex;align-items:center;gap:7px}
 .vicon{width:22px;height:22px;margin:-3px 0;flex:none;border-radius:7px;display:grid;place-items:center;background:#fff0f6;color:#FF216F}
@@ -87,6 +87,7 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .between{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12.5px;margin-bottom:14px}
 .idle{display:flex;align-items:center;gap:12px;margin-bottom:16px;color:var(--muted)}
 .idle i{width:40px;height:40px;border-radius:12px;background:#F7F7F7;display:grid;place-items:center;font-style:normal}
+.idle i svg{width:18px;height:18px;display:block}
 .readout{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 .readout b{font-size:26px;font-weight:700;letter-spacing:-.7px}
 .readout span{color:var(--muted);font-size:13px}
@@ -116,19 +117,19 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 </head>
 <body>
 <header>
-<button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg></button>
 <div class="header-brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 1080 1080" xmlns="http://www.w3.org/2000/svg"><path d="M695.411 668.917C688.302 672.37 681.057 668.578 679.838 661.13L679.771 661.062C662.099 553 625.198 447.036 572.521 348.927C568.932 342.156 570.422 333.896 576.041 331.323C629.057 306.135 712.745 348.047 755.672 440.469C798.937 532.891 766.708 636.146 695.411 668.917Z" fill="#FF216F"/><path d="M215 540C215 360.505 360.505 215 540 215C719.495 215 865 360.505 865 540C865 719.495 719.495 865 540 865C360.505 865 215 719.495 215 540ZM430.245 581.505C482.651 704.938 606.286 770.479 706.427 727.958C806.568 685.438 845.297 550.901 792.891 427.536C740.484 304.104 616.849 238.562 516.708 281.083C416.568 323.604 377.839 458.141 430.245 581.505Z" fill-rule="evenodd" clip-rule="evenodd" fill="#FF216F"/></svg></div><h1>Polyester</h1></div>
 <div class="live" id="live"><span class="dot"></span><span id="updated">Loading</span></div>
 </header>
 <div class="shell">
 <aside class="side" id="side">
 <nav class="nav" id="nav">
-<button class="navbtn on" type="button" data-nav="all"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</button>
-<button class="navbtn" type="button" data-nav="volume"><svg viewBox="0 0 24 24"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l4-5 3 3 5-7"/></svg>Volume</button>
-<button class="navbtn" type="button" data-nav="bot"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V5"/><path d="M9 13h.01M15 13h.01"/></svg>Bot</button>
-<button class="navbtn" type="button" data-nav="activity"><svg viewBox="0 0 24 24"><path d="M4 19V10"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19H2"/></svg>Activity</button>
-<button class="navbtn" type="button" data-nav="vip"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 4.6L19 8.2l-3.5 3.4.8 4.9L12 14.8 7.7 16.5l.8-4.9L5 8.2l4.8-.6L12 3z"/></svg>VIP</button>
-<button class="navbtn" type="button" data-nav="balances"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7"/><path d="M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg>Balances</button>
+<button class="navbtn on" type="button" data-nav="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>Overview</button>
+<button class="navbtn" type="button" data-nav="volume"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>Volume</button>
+<button class="navbtn" type="button" data-nav="bot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>Bot</button>
+<button class="navbtn" type="button" data-nav="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Activity</button>
+<button class="navbtn" type="button" data-nav="vip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg>VIP</button>
+<button class="navbtn" type="button" data-nav="balances"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Balances</button>
 </nav>
 <div class="side-foot">Read only</div>
 </aside>
@@ -190,7 +191,7 @@ function render(d) {
     knob.style.left = pct + "%";
     track.append(fill, knob);
     const vip = el("div", "vbadge");
-    vip.innerHTML = '<svg viewBox="0 0 54 54" aria-hidden="true"><polygon points="27,6 48,22 40,48 14,48 6,22" fill="none" stroke="#FF216F" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+    vip.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.83 2.38a2 2 0 0 1 2.34 0l8 5.74a2 2 0 0 1 .73 2.25l-3.04 9.26a2 2 0 0 1-1.9 1.37H7.04a2 2 0 0 1-1.9-1.37L2.1 10.37a2 2 0 0 1 .73-2.25z"/></svg>';
     vip.append(el("b", "", "VIP " + goal));
     row.append(track, vip);
     meter.append(top, row);
@@ -204,7 +205,7 @@ function render(d) {
     for (const [label, value] of [["Balance", d.balanceUsd == null ? "\u2014" : "$" + shortUsd(d.balanceUsd)], ["Today Volume", money(acc.today.volume)], ["Total trades", whole(acc.lifetime.trades)], ["Total fees", money(acc.lifetime.fees)]]) {
       const t = el("section", "tile");
       t.append(el("div", "label", label), el("div", "value", value));
-      const art = { "Today Volume": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20v-6M12 20V4M19 20v-10"/></svg>', "Balance": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h14a1 1 0 0 1 1 1v3M3 6v13a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3M17 12a2 2 0 0 0 0 4h4v-4z"/></svg>' }[label];
+      const art = { "Balance": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>', "Today Volume": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21v-6"/><path d="M12 21V3"/><path d="M19 21V9"/></svg>', "Total trades": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>', "Total fees": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17V7"/><path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></svg>' }[label];
       if (art) {
         const icon = el("div", "vicon");
         icon.setAttribute("aria-hidden", "true");
@@ -222,7 +223,7 @@ function render(d) {
   if (!d.bot) missing(bot);
   else {
     if (!j) {
-      const idle = el("div", "idle"); idle.append(el("i", "", "\u23F8\uFE0F"), el("span", "", "No job is running right now.")); bot.append(idle);
+      const idle = el("div", "idle"), mark = el("i"); mark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></svg>'; idle.append(mark, el("span", "", "No job is running right now.")); bot.append(idle);
     } else {
       const out = el("div", "readout"); bot.append(out); out.append(el("b", "", money(j.done)), el("span", "", "of " + money(j.target)));
       const track = el("div", "track"), fill = el("div", "fill"); fill.style.width = pctOf(j.done, j.target) + "%"; track.append(fill);
