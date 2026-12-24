@@ -69,7 +69,7 @@ async function openDashboard(host: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, ...body })
   });
-  await call("setChatMenuButton", { menu_button: { type: "web_app", text: "Dashboard", web_app } });
+  await call("setChatMenuButton", { menu_button: { type: "web_app", text: "Open", web_app } });
   const response = await call("sendMessage", { text: "📊 Dashboard", reply_markup: { inline_keyboard: [[{ text: "Open Dashboard", web_app }]] } });
   if (!response.ok) await send("⚠️ Could not add the Dashboard button.");
 }
