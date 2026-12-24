@@ -192,7 +192,7 @@ async function claimText(): Promise<string> {
     const now = new Date();
     const reset = claim.resetAt ? Date.parse(claim.resetAt) : Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
     const minutes = Math.max(0, Math.floor((reset - now.getTime()) / 60_000));
-    const left = `⏳ Time Left: ${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+    const left = `⏳ Time Left: ${Math.floor(minutes / 60)}h:${String(minutes % 60).padStart(2, "0")}m`;
     if (claim.state === "CLAIM_CLAIMED") {
       const already = claim.claimedAt !== undefined && Date.parse(claim.claimedAt) < started - 15_000;
       return `✅ ${already ? "Already Claimed" : "Reward Claimed"}\n\n${left}`;
