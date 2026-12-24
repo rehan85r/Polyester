@@ -22,10 +22,6 @@
       "dest": "/api/telegram.ts"
     },
     {
-      "src": "/dashboard",
-      "dest": "/api/dashboard.ts"
-    },
-    {
       "src": "/api/dashboard",
       "dest": "/api/dashboard.ts"
     }

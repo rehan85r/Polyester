@@ -321,9 +321,14 @@ async function load() {
 for (const b of document.querySelectorAll(".navbtn")) b.addEventListener("click", () => { view = b.dataset.nav; applyView(); document.body.classList.remove("nav-open"); });
 document.getElementById("menuBtn").addEventListener("click", () => document.body.classList.toggle("nav-open"));
 document.getElementById("backdrop").addEventListener("click", () => document.body.classList.remove("nav-open"));
-load();
-setInterval(load, 20000);
-document.addEventListener("visibilitychange", load);
+if (tg && tg.initData) {
+  load();
+  setInterval(load, 20000);
+  document.addEventListener("visibilitychange", load);
+} else {
+  document.title = "Not found";
+  document.body.textContent = "404 - Not found";
+}
 </script>
 </body>
 </html>`;
