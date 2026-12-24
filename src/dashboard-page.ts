@@ -143,6 +143,7 @@ const whole = n => Math.floor(Number(n) + 1e-6).toLocaleString("en-US");
 const money = n => "$" + whole(n);
 const qty = n => Math.abs(n) >= 100 ? whole(n) : Number(n).toLocaleString("en-US", { maximumFractionDigits: 6 });
 const compact = n => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+const shortUsd = n => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(n);
 const dayName = s => new Date(s + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const card = (title, cls, pill, pillCls) => {
@@ -200,7 +201,7 @@ function render(d) {
       hero.append(chips);
     }
     const tiles = el("div", "tiles wide");
-    for (const [label, value] of [["Today Volume", money(acc.today.volume)], ["Last 30 days", money(acc.month.volume)], ["Total trades", whole(acc.lifetime.trades)], ["Total fees", money(acc.lifetime.fees)]]) {
+    for (const [label, value] of [["Today Volume", money(acc.today.volume)], ["Balance", d.balanceUsd == null ? "\u2014" : "$" + shortUsd(d.balanceUsd)], ["Total trades", whole(acc.lifetime.trades)], ["Total fees", money(acc.lifetime.fees)]]) {
       const t = el("section", "tile");
       t.append(el("div", "label", label), el("div", "value", value));
       if (label === "Today Volume") {
