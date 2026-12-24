@@ -51,7 +51,7 @@ Open your bot in Telegram and send `/balance`, then `/vip`. If `/balance` answer
 
 ## Dashboard (Telegram Mini App, read-only)
 
-Send `dashboard` to the bot once. It adds a Dashboard button to the chat that opens inside Telegram. Only the account in `TELEGRAM_CHAT_ID` can see the data; there is no password. It cannot trade.
+Send `dashboard` to the bot once. It adds a Dashboard button to the chat that opens inside Telegram. Only the account in `TELEGRAM_CHAT_ID` can see the data; there is no password. It cannot trade. In a normal browser the address shows only "404 - Not found".
 
 ## Troubleshooting
 
