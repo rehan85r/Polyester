@@ -162,6 +162,11 @@ async function work(host: string): Promise<void> {
   if (active) await chain(host);
 }
 
+/** Dollar figures in the balance reply: $999 stays, 1,000 and above become $1K, $5.4K, $1.25M. */
+function usdShort(value: number): string {
+  return value < 1000 ? `$${num(value)}` : `$${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(value)}`;
+}
+
 async function balanceText(): Promise<string> {
   const rows = (await getPolyesterBalances()).filter((row) => Number(row.available) >= 1e-6);
   const priced = await Promise.all(rows.map(async (row) => {
@@ -174,8 +179,8 @@ async function balanceText(): Promise<string> {
   if (!priced.length) return "💰 Balance: $0";
   priced.sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0));
   const total = priced.reduce((sum, row) => sum + (row.usd ?? 0), 0);
-  const lines = priced.map((row) => `${row.symbol}: ${qty(row.available)} • ${row.usd === null ? "price not available" : `$${num(row.usd)}`}`);
-  return [`💰 Balance: $${num(total)}`, "", ...lines].join("\n");
+  const lines = priced.map((row) => `${row.symbol}: ${qty(row.available)} • ${row.usd === null ? "price not available" : usdShort(row.usd)}`);
+  return [`💰 Balance: ${usdShort(total)}`, "", ...lines].join("\n");
 }
 
 function statusText(job: Job | null): string {
