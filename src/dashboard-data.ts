@@ -1,6 +1,6 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
 import { loadJob, totalVolume } from "./trader.js";
-import { loadMakerJob } from "./maker.js";
+import { livePrice, loadMakerJob } from "./maker.js";
 
 type Stats = { volumeUsd?: string; feesUsd?: string; tradeCount?: string; windowStart?: string };
 const DAY = 86_400_000;
@@ -43,6 +43,17 @@ async function balances() {
     .map((row) => ({ symbol: row.symbol, available: Number(row.available), reserved: Number(row.reserved) }));
 }
 
+/** Total balance in USD at current mid prices. Null if any asset has no price, so a partial sum is never shown. */
+async function totalUsd(rows: Awaited<ReturnType<typeof balances>>) {
+  const values = await Promise.all(rows.map(async (row) => {
+    const amount = row.available + row.reserved;
+    if (row.symbol === "USDT" || row.symbol === "USDC") return amount;
+    const price = await livePrice(row.symbol);
+    return price ? amount * (price.bid + price.ask) / 2 : null;
+  }));
+  return values.every((value) => value !== null) ? values.reduce((sum, value) => sum! + value!, 0) : null;
+}
+
 async function bot() {
   const [maker, market, lifetime] = await Promise.all([loadMakerJob(), loadJob(), totalVolume()]);
   if (maker?.active) {
@@ -58,5 +69,6 @@ async function bot() {
 export async function dashboardData() {
   const safe = <T>(p: Promise<T>): Promise<T | null> => p.catch((error) => { console.error(error); return null; });
   const [b, a, d, v, w] = await Promise.all([safe(bot()), safe(account()), safe(daily()), safe(vip()), safe(balances())]);
-  return { updatedAt: new Date().toISOString(), bot: b, account: a, daily: d, vip: v, balances: w };
+  const total = w ? await safe(totalUsd(w)) : null;
+  return { updatedAt: new Date().toISOString(), bot: b, account: a, daily: d, vip: v, balances: w, balanceUsd: total };
 }
