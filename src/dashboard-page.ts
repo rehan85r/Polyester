@@ -69,9 +69,9 @@ h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.15px
 .vbadge{width:50px;height:50px;flex:none;border-radius:50%;border:1.5px solid #FF216F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 0 0 6px rgba(255,33,111,.1)}
 .vbadge svg{width:16px;height:16px;display:block}
 .vbadge b{font-size:10px;font-weight:700;color:var(--text);line-height:1.1}
-.has-icon{position:relative}
-.vicon{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:#fff0f6;color:#FF216F}
-.vicon svg{width:16px;height:16px;display:block}
+.with-icon{display:flex;align-items:center;gap:7px}
+.vicon{width:22px;height:22px;margin:-3px 0;flex:none;border-radius:7px;display:grid;place-items:center;background:#fff0f6;color:#FF216F}
+.vicon svg{width:14px;height:14px;display:block}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .chips .pill{background:#F7F7F7;border:1px solid var(--line)}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -207,8 +207,8 @@ function render(d) {
         const icon = el("div", "vicon");
         icon.setAttribute("aria-hidden", "true");
         icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20v-6M12 20V4M19 20v-10"/></svg>';
-        t.classList.add("has-icon");
-        t.append(icon);
+        t.firstChild.classList.add("with-icon");
+        t.firstChild.prepend(icon);
       }
       tiles.append(t);
     }
