@@ -9,7 +9,7 @@ export const PAGE = `<!doctype html>
 <title>Polyester Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{
   color-scheme:light;
@@ -116,7 +116,6 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 @media (min-width:780px){#content{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:1/-1}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:860px){.side{background:#fff;position:fixed;z-index:30;left:0;top:50px;height:calc(100vh - 50px);transform:translateX(-105%);transition:transform .2s ease;}body.nav-open .side{transform:none}.backdrop{position:fixed;top:50px;right:0;bottom:0;left:0;background:rgba(10,10,10,.36);z-index:20}body.nav-open .backdrop{display:block}.menu-btn{display:grid}main{padding:16px 16px calc(32px + env(safe-area-inset-bottom))}header{padding:0 16px}}
 </style>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
 <header>
@@ -291,16 +290,26 @@ function render(d) {
   applyView();
 }
 
-const tg = window.Telegram && window.Telegram.WebApp;
-if (tg && tg.initData) { tg.ready(); tg.expand(); }
+// Telegram passes the signed launch data in the address after "#". Reading it here avoids loading a script from telegram.org.
+const initData = new URLSearchParams(location.hash.slice(1)).get("tgWebAppData") || "";
+function tell(eventType) {
+  try {
+    if (window.TelegramWebviewProxy) window.TelegramWebviewProxy.postEvent(eventType, "");
+    else if (window.external && typeof window.external.notify === "function") window.external.notify(JSON.stringify({ eventType }));
+    else if (window.parent !== window) window.parent.postMessage(JSON.stringify({ eventType }), "https://web.telegram.org");
+  } catch (e) {}
+}
+if (initData) { tell("web_app_ready"); tell("web_app_expand"); }
+const CACHE = "polyester-dashboard";
 let busy = false;
 async function load() {
   if (busy || document.hidden) return;
   busy = true;
   const live = document.getElementById("live"), label = document.getElementById("updated");
   try {
-    const r = await fetch("/api/dashboard?data=1", { cache: "no-store", headers: { "X-Telegram-Init-Data": (tg && tg.initData) || "" } });
+    const r = await fetch("/api/dashboard?data=1", { cache: "no-store", headers: { "X-Telegram-Init-Data": initData } });
     if (r.status === 401) {
+      try { localStorage.removeItem(CACHE); } catch (e) {}
       document.getElementById("content").replaceChildren(el("section", "wide", "Open this dashboard from your Telegram bot. If it is already open there, close it and open it again."));
       live.classList.add("err");
       label.textContent = "Locked";
@@ -310,6 +319,7 @@ async function load() {
     if (!r.ok) throw new Error("HTTP " + r.status);
     const d = await r.json();
     render(d);
+    try { localStorage.setItem(CACHE, JSON.stringify(d)); } catch (e) {}
     live.classList.remove("err");
     label.textContent = new Date(d.updatedAt).toLocaleTimeString("en-GB");
   } catch (e) {
@@ -321,7 +331,12 @@ async function load() {
 for (const b of document.querySelectorAll(".navbtn")) b.addEventListener("click", () => { view = b.dataset.nav; applyView(); document.body.classList.remove("nav-open"); });
 document.getElementById("menuBtn").addEventListener("click", () => document.body.classList.toggle("nav-open"));
 document.getElementById("backdrop").addEventListener("click", () => document.body.classList.remove("nav-open"));
-if (tg && tg.initData) {
+if (initData) {
+  // Show the last figures at once, then replace them with fresh ones.
+  try {
+    const last = JSON.parse(localStorage.getItem(CACHE));
+    if (last) { render(last); document.getElementById("updated").textContent = "Updating"; }
+  } catch (e) {}
   load();
   setInterval(load, 20000);
   document.addEventListener("visibilitychange", load);
