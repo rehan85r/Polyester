@@ -58,6 +58,22 @@ async function typing(): Promise<void> {
   }).catch(() => undefined);
 }
 
+/** Puts a Dashboard button in the chat's menu and sends one in a message. */
+async function openDashboard(host: string): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return;
+  const web_app = { url: `https://${host}/api/dashboard` };
+  const call = (method: string, body: Record<string, unknown>) => fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, ...body })
+  });
+  await call("setChatMenuButton", { menu_button: { type: "web_app", text: "Dashboard", web_app } });
+  const response = await call("sendMessage", { text: "📊 Dashboard", reply_markup: { inline_keyboard: [[{ text: "Open Dashboard", web_app }]] } });
+  if (!response.ok) await send("⚠️ Could not add the Dashboard button.");
+}
+
 async function chain(host: string): Promise<void> {
   let lastError = "";
   const qstashToken = process.env.QSTASH_TOKEN;
@@ -277,7 +293,7 @@ async function perform(action: Action, host: string): Promise<void> {
 }
 
 /** Short exact commands, handled without the AI. Everything else goes to the agent. */
-const EXACT = /^\s*(stop|status|balance|claim|vip|dust)\s*$/i;
+const EXACT = /^\s*(stop|status|balance|claim|vip|dust|dashboard)\s*$/i;
 
 /** Rule-based handling, used when there is no AI key or the AI call fails. */
 async function byRules(intent: Intent, host: string): Promise<boolean> {
@@ -372,6 +388,7 @@ async function command(text: string, host: string): Promise<void> {
     return send(`${statusText(sj)}\n\nBot lifetime volume (all jobs): ${num(await totalVolume())}`);
   }
   if (name === "/balance") return send(await balanceText());
+  if (name === "/dashboard") return openDashboard(host);
   if (name === "/dust") {
     if ((await loadMakerJob())?.active || (await loadJob())?.active) return send("A volume job is running. Send /stop first, then convert dust.");
     return send(await convertDust());
@@ -398,7 +415,7 @@ async function command(text: string, host: string): Promise<void> {
   if (name === "/claim") {
     return send(await claimText());
   }
-  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n/dust\n\nOr type: limit volume 500k / market volume 500k");
+  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n/dust\n/dashboard\n\nOr type: limit volume 500k / market volume 500k");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
