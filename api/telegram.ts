@@ -6,6 +6,7 @@ import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorT
 import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, sellOnStop, parseAmount, startMakerJob, livePrice } from "../src/maker.js";
 import { parseIntent, type Intent } from "../src/nl.js";
 import { toTelegramHtml, num, qty } from "../src/format.js";
+import { convertDust } from "../src/dust.js";
 import { runAgent, type Action, type Readers } from "../src/ai.js";
 
 type VercelRequest = IncomingMessage & { body?: unknown };
@@ -202,7 +203,13 @@ async function runSwap(amount: number | "all", from: string, to: string): Promis
   const text = floorToScale(units, meta[from].scale);
   if (decToBig(text) <= 0n) return send(`Amount is too small for ${from}.`);
   await send(`🔄 Swap: ${qty(text)} ${from} → ${to} ...`);
-  const received = await swapOnce(meta[from].id, meta[to].id, text, `tg-nl-${Date.now()}`);
+  let received: bigint;
+  try {
+    received = await swapOnce(meta[from].id, meta[to].id, text, `tg-nl-${Date.now()}`);
+  } catch (error) {
+    if (String(error).includes("AMOUNT_OUT_OF_RANGE")) return send(`⚠️ ${qty(text)} ${from} is outside the swap limits. For small leftover balances send: convert dust`);
+    throw error;
+  }
   await send(`✅ Done: ${qty(text)} ${from} → ${qty(toNumber(received))} ${to}`);
 }
 
@@ -246,19 +253,20 @@ async function perform(action: Action, host: string): Promise<void> {
 }
 
 /** Short exact commands, handled without the AI. Everything else goes to the agent. */
-const EXACT = /^\s*(stop|status|balance|claim|vip)\s*$/i;
+const EXACT = /^\s*(stop|status|balance|claim|vip|dust)\s*$/i;
 
 /** Rule-based handling, used when there is no AI key or the AI call fails. */
 async function byRules(intent: Intent, host: string): Promise<boolean> {
   if (intent.kind === "swap") await runSwap(intent.amount, intent.from, intent.to);
   else if (intent.kind === "volume") await command(`/market ${intent.target}`, host);
-  else if (intent.kind === "stop" || intent.kind === "status" || intent.kind === "balance" || intent.kind === "claim" || intent.kind === "vip") await command(`/${intent.kind}`, host);
+  else if (intent.kind === "stop" || intent.kind === "status" || intent.kind === "balance" || intent.kind === "claim" || intent.kind === "vip" || intent.kind === "dust") await command(`/${intent.kind}`, host);
   else return false;
   return true;
 }
 
 async function command(text: string, host: string): Promise<void> {
   if (!text.trim().startsWith("/")) {
+    if (/^\s*(?:convert\s+dust|dust\s+convert)\s*$/i.test(text)) return command("/dust", host);
     const lv = /^\s*(?:limit|maker)\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
     if (lv) return command(`/limit ${lv[1].replace(/\s+/g, "")} auto all`, host);
     const mv = /^\s*market\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
@@ -340,6 +348,10 @@ async function command(text: string, host: string): Promise<void> {
     return send(`${statusText(sj)}\n\nBot lifetime volume (all jobs): ${num(await totalVolume())}`);
   }
   if (name === "/balance") return send(await balanceText());
+  if (name === "/dust") {
+    if ((await loadMakerJob())?.active || (await loadJob())?.active) return send("A volume job is running. Send /stop first, then convert dust.");
+    return send(await convertDust());
+  }
   if (name === "/vip") {
     try {
       const r = await polyesterConnectRpc<Record<string, unknown>>("vip.v1.VIPService/GetVIPStatus", {});
@@ -363,7 +375,7 @@ async function command(text: string, host: string): Promise<void> {
     const result = await polyesterConnectRpc("claims.v1.ClaimsService/ClaimDailyReward", {});
     return send(`Claim: ${JSON.stringify(result).slice(0, 500)}`);
   }
-  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n\nOr type: limit volume 500k / market volume 500k");
+  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n/dust\n\nOr type: limit volume 500k / market volume 500k");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
