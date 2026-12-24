@@ -73,7 +73,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .with-icon{display:flex;align-items:center;gap:6px}
 .vicon{width:16px;height:16px;flex:none;display:grid;place-items:center;color:var(--muted)}
 .vicon svg{width:16px;height:16px;display:block}
-.avatar{display:inline-block;width:40px;height:40px;margin:-6px 10px 0 0;vertical-align:middle;border-radius:50%;background:url(${AGENT_AVATAR}) center/cover}
+.avatar{display:inline-block;width:40px;height:40px;margin:-6px 10px 0 0;vertical-align:middle;border-radius:50%;background:url(${AGENT_AVATAR}) center/cover;box-shadow:inset 0 0 0 1px var(--line)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .chips .pill{background:#F7F7F7;border:1px solid var(--line)}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
