@@ -25,6 +25,8 @@ export type MakerJob = {
   requotes: number;
   fallbackSells: number;
   canceled?: number;
+  /** Consecutive buys skipped because the freed USDT had not shown up yet. */
+  lowFunds?: number;
   startUsdt?: number;
   cost: number;
   proceeds: number;
@@ -203,6 +205,16 @@ function applyFill(job: MakerJob, pair: Pair, side: "BUY" | "SELL", order: Order
   return usd;
 }
 
+const LOW_FUNDS_TRIES = 8;
+
+/** When a buy uses all USDT, funds from the last order can show up late, so wait before treating the balance as too low. */
+async function waitForFunds(job: MakerJob, side: "BUY" | "SELL"): Promise<boolean> {
+  if (side !== "BUY" || job.orderUsd > 0 || (job.lowFunds ?? 0) >= LOW_FUNDS_TRIES) return false;
+  job.lowFunds = (job.lowFunds ?? 0) + 1;
+  await sleep(4_000);
+  return true;
+}
+
 const minsSince = (iso: string) => Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 
 async function usdtAvailable(): Promise<number> {
@@ -363,6 +375,7 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
     const minQty = parseDec(pair.minQtyBase, pair.baseQuantityScale);
     if (qty < minQty) {
       if (side === "SELL") { job.holdScaled = "0"; job.phase = "BUY"; continue; } // leftover dust
+      if (await waitForFunds(job, side)) continue;
       job.active = false;
       job.note = job.orderUsd <= 0 ? "Not enough USDT available for a minimum order." : "Order size is below the pair minimum. Use a bigger size.";
       break;
@@ -372,11 +385,13 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
     const notionalMicro = (qty * price) / (10n ** BigInt(pair.baseQuantityScale) * 1000n);
     if (notionalMicro < parseDec(pair.minNotionalQuote, 6)) {
       if (side === "SELL") { job.holdScaled = "0"; job.phase = "BUY"; job.note = "small leftover token not sold (below minimum order value)"; continue; }
+      if (await waitForFunds(job, side)) continue;
       job.active = false;
       job.note = "Not enough USDT for a minimum order.";
       break;
     }
 
+    job.lowFunds = 0;
     const clientId = `mk-${Date.now().toString(36)}-${seq++}`;
     job.openClientId = clientId;
     job.openSide = side;
