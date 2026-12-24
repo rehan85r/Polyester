@@ -169,16 +169,13 @@ async function balanceText(): Promise<string> {
     const stable = row.symbol === "USDT" || row.symbol === "USDC";
     const price = stable ? null : await livePrice(row.symbol).catch(() => null);
     const usd = stable ? amount : price ? amount * (price.bid + price.ask) / 2 : null;
-    return { symbol: row.symbol, available: row.available, stable, usd };
+    return { symbol: row.symbol, available: row.available, usd };
   }));
-  if (!priced.length) return "Available Balance 💰\n\nNo available balance.";
+  if (!priced.length) return "💰 Balance: $0";
   priced.sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0));
   const total = priced.reduce((sum, row) => sum + (row.usd ?? 0), 0);
-  const lines = priced.map((row) => row.stable
-    ? `${row.symbol}: $${num(row.available)}`
-    : `${row.symbol}: ${qty(row.available)}${row.usd === null ? " (price not available)" : ` (~$${num(row.usd)})`}`);
-  const note = priced.some((row) => row.usd === null) ? " (without unpriced tokens)" : "";
-  return ["Available Balance 💰", "", ...lines, "", `Total: ~$${num(total)}${note}`].join("\n");
+  const lines = priced.map((row) => `${row.symbol}: ${qty(row.available)} • ${row.usd === null ? "price not available" : `$${num(row.usd)}`}`);
+  return [`💰 Balance: $${num(total)}`, "", ...lines].join("\n");
 }
 
 function statusText(job: Job | null): string {
