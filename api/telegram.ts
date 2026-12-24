@@ -184,6 +184,30 @@ async function balanceText(): Promise<string> {
   return [`💰 Balance: ${usdShort(total)}`, "", ...lines].join("\n");
 }
 
+/** Claims today's reward. Retrying returns the same claim, so an older claim time means it was already claimed. */
+async function claimText(): Promise<string> {
+  const started = Date.now();
+  try {
+    const claim = await polyesterConnectRpc<{ state?: string; claimedAt?: string; resetAt?: string }>("claims.v1.ClaimsService/ClaimDailyReward", {});
+    const now = new Date();
+    const reset = claim.resetAt ? Date.parse(claim.resetAt) : Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+    const minutes = Math.max(0, Math.floor((reset - now.getTime()) / 60_000));
+    const left = `⏳ Time Left: ${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+    if (claim.state === "CLAIM_CLAIMED") {
+      const already = claim.claimedAt !== undefined && Date.parse(claim.claimedAt) < started - 15_000;
+      return `✅ ${already ? "Already Claimed" : "Reward Claimed"}\n\n${left}`;
+    }
+    if (claim.state === "CLAIM_PROCESSING" || claim.state === "CLAIM_PAYOUT_DELAYED") return `⏳ Claim is processing\n\n${left}`;
+    return "No reward is available right now.";
+  } catch (error) {
+    const text = error instanceof Error ? error.message : String(error);
+    if (text.includes("SOCIAL_VERIFICATION_REQUIRED")) return "⚠️ Verify an X or Discord account on Polyester first, then claim.";
+    if (/permission_denied|PERMISSION_DENIED/.test(text)) return "⚠️ This API key is not allowed to claim. Enable the \"Claim Daily Reward\" permission on the key.";
+    if (text.includes("CLAIM_UNAVAILABLE")) return "No reward is available today.";
+    return `⚠️ Claim failed: ${text.slice(0, 200)}`;
+  }
+}
+
 function statusText(job: Job | null): string {
   if (!job) return "No job has run yet.";
   return `${job.active ? "🟢 Running" : "🔴 Stopped"}\nVolume: ${num(job.doneVolume)} / ${num(job.targetVolume)}\nSwaps: ${num(job.legs)}\nUSDT floor: ${num(job.minUsdt)}\nPairs: ${job.mode === "sol" ? "SOL/USDT" : "all"}${job.holding ? `\nHolding: ${qty(job.holding.amount)} ${job.holding.symbol}` : ""}${job.note ? `\nNote: ${job.note}` : ""}`;
@@ -372,8 +396,7 @@ async function command(text: string, host: string): Promise<void> {
     }
   }
   if (name === "/claim") {
-    const result = await polyesterConnectRpc("claims.v1.ClaimsService/ClaimDailyReward", {});
-    return send(`Claim: ${JSON.stringify(result).slice(0, 500)}`);
+    return send(await claimText());
   }
   return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n/dust\n\nOr type: limit volume 500k / market volume 500k");
 }
