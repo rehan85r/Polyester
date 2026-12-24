@@ -204,10 +204,11 @@ function render(d) {
     for (const [label, value] of [["Today Volume", money(acc.today.volume)], ["Balance", d.balanceUsd == null ? "\u2014" : "$" + shortUsd(d.balanceUsd)], ["Total trades", whole(acc.lifetime.trades)], ["Total fees", money(acc.lifetime.fees)]]) {
       const t = el("section", "tile");
       t.append(el("div", "label", label), el("div", "value", value));
-      if (label === "Today Volume") {
+      const art = { "Today Volume": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20v-6M12 20V4M19 20v-10"/></svg>', "Balance": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h14a1 1 0 0 1 1 1v3M3 6v13a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3M17 12a2 2 0 0 0 0 4h4v-4z"/></svg>' }[label];
+      if (art) {
         const icon = el("div", "vicon");
         icon.setAttribute("aria-hidden", "true");
-        icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20v-6M12 20V4M19 20v-10"/></svg>';
+        icon.innerHTML = art;
         t.firstChild.classList.add("with-icon");
         t.firstChild.prepend(icon);
       }
