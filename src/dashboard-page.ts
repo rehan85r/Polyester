@@ -116,6 +116,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 @media (min-width:780px){#content{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:1/-1}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:860px){.side{background:#fff;position:fixed;z-index:30;left:0;top:50px;height:calc(100vh - 50px);transform:translateX(-105%);transition:transform .2s ease;}body.nav-open .side{transform:none}.backdrop{position:fixed;top:50px;right:0;bottom:0;left:0;background:rgba(10,10,10,.36);z-index:20}body.nav-open .backdrop{display:block}.menu-btn{display:grid}main{padding:16px 16px calc(32px + env(safe-area-inset-bottom))}header{padding:0 16px}}
 </style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
 <header>
@@ -290,14 +291,22 @@ function render(d) {
   applyView();
 }
 
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg && tg.initData) { tg.ready(); tg.expand(); }
 let busy = false;
 async function load() {
   if (busy || document.hidden) return;
   busy = true;
   const live = document.getElementById("live"), label = document.getElementById("updated");
   try {
-    const r = await fetch("/api/dashboard?data=1", { cache: "no-store" });
-    if (r.status === 401) return location.reload();
+    const r = await fetch("/api/dashboard?data=1", { cache: "no-store", headers: { "X-Telegram-Init-Data": (tg && tg.initData) || "" } });
+    if (r.status === 401) {
+      document.getElementById("content").replaceChildren(el("section", "wide", "Open this dashboard from your Telegram bot. If it is already open there, close it and open it again."));
+      live.classList.add("err");
+      label.textContent = "Locked";
+      busy = false;
+      return;
+    }
     if (!r.ok) throw new Error("HTTP " + r.status);
     const d = await r.json();
     render(d);

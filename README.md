@@ -49,9 +49,9 @@ Open your bot in Telegram and send `/balance`, then `/vip`. If `/balance` answer
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis (added automatically when connected) |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | AI agent. The model defaults to `anthropic/claude-haiku-5.5`; set `OPENROUTER_MODEL` to use another one that supports tools |
 
-## Web dashboard (read-only)
+## Dashboard (Telegram Mini App, read-only)
 
-Add `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` (8+ characters) in Vercel, redeploy, then open `https://<your-project>.vercel.app/dashboard`. It shows the running job, account volume, VIP progress and balances. It cannot trade.
+Send `dashboard` to the bot once. It adds a Dashboard button to the chat that opens inside Telegram. Only the account in `TELEGRAM_CHAT_ID` can see the data; there is no password. It cannot trade.
 
 ## Troubleshooting
 
