@@ -8,6 +8,7 @@ export type Intent =
   | { kind: "claim" }
   | { kind: "vip" }
   | { kind: "dust" }
+  | { kind: "swapall" }
   | { kind: "chat"; reply: string }
   | { kind: "unknown" };
 
@@ -22,6 +23,16 @@ export function parseAmount(text: string): number | null {
     : ["lakh", "lac"].includes(unit) ? 1e5 : 1;
   const value = base * factor;
   return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** "swap all tokens to USDT", "sab USDT me kar do": every holding, not one named token. */
+export function isSwapAll(raw: string, symbols: string[]): boolean {
+  const text = raw.trim().toLowerCase();
+  if (/\?|\b(mat|nahi|nahin|nhi|don't|dont|not|volume|dust)\b/.test(text)) return false;
+  if (!/\b(all|sab|sabhi|saare|sare|saray|sara|saara|every|everything)\b/.test(text)) return false;
+  if (!/\b(to|into) usdt\b|\busdt (me|mein|main|mai|men|m)\b/.test(text)) return false;
+  const named = new Set(text.split(/[^a-z0-9]+/));
+  return !symbols.some((symbol) => symbol !== "USDT" && named.has(symbol.toLowerCase()));
 }
 
 export function parseIntent(raw: string, symbols: string[]): Intent {

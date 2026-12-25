@@ -4,7 +4,7 @@ import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
 import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, sellHolding, addTotalVolume, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
 import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, sellOnStop, parseAmount, startMakerJob, livePrice } from "../src/maker.js";
-import { parseIntent, type Intent } from "../src/nl.js";
+import { parseIntent, type Intent, isSwapAll } from "../src/nl.js";
 import { toTelegramHtml, num, qty } from "../src/format.js";
 import { convertDust } from "../src/dust.js";
 import { runAgent, type Action, type Readers } from "../src/ai.js";
@@ -253,6 +253,45 @@ async function runSwap(amount: number | "all", from: string, to: string): Promis
   await send(`✅ Done: ${qty(text)} ${from} → ${qty(toNumber(received))} ${to}`);
 }
 
+/** Swaps every available token into USDT, one by one, and reports them together. */
+async function swapAll(): Promise<void> {
+  if ((await loadMakerJob())?.active || (await loadJob())?.active) return send("A volume job is running. Send /stop first, then swap.");
+  const deadline = Date.now() + 270_000;
+  setHardDeadline(Date.now() + 285_000);
+  const meta = await assetMeta();
+  const held = (await getPolyesterBalances()).filter((row) => row.symbol !== "USDT" && meta[row.symbol] && decToBig(row.available) > 0n);
+  if (!held.length) return send("No tokens to swap. Everything is already in USDT.");
+  await send(`🔄 Swapping ${held.map((row) => row.symbol).join(", ")} → USDT ...`);
+  const done: string[] = [];
+  const small: string[] = [];
+  const failed: string[] = [];
+  const later: string[] = [];
+  let total = 0;
+  for (const row of held) {
+    if (Date.now() > deadline - 30_000) {
+      later.push(row.symbol);
+      continue;
+    }
+    const amount = floorToScale((decToBig(row.available) * 9999n) / 10000n, meta[row.symbol].scale);
+    if (decToBig(amount) <= 0n) {
+      small.push(row.symbol);
+      continue;
+    }
+    try {
+      const received = toNumber(await swapOnce(meta[row.symbol].id, meta.USDT.id, amount, `tg-all-${Date.now()}-${row.symbol}`));
+      total += received;
+      done.push(`${row.symbol}: ${qty(amount)} → ${qty(received)}`);
+    } catch (error) {
+      (String(error).includes("AMOUNT_OUT_OF_RANGE") ? small : failed).push(row.symbol);
+    }
+  }
+  const lines = done.length ? ["✅ Swapped to USDT", "", ...done, "", `Total: ${qty(total)} USDT`] : ["Nothing was swapped."];
+  if (small.length) lines.push("", `Too small to swap: ${small.join(", ")} (send: convert dust)`);
+  if (failed.length) lines.push("", `⚠️ Not completed: ${failed.join(", ")} (check /balance, then send again)`);
+  if (later.length) lines.push("", `Still left: ${later.join(", ")} (send again)`);
+  await send(lines.join("\n"));
+}
+
 const readers: Readers = {
   get_balances: async () => {
     const rows = await getPolyesterBalances();
@@ -286,6 +325,7 @@ const readers: Readers = {
 };
 
 async function perform(action: Action, host: string): Promise<void> {
+  if (action.kind === "swapall") return swapAll();
   if (action.kind === "swap") return runSwap(action.amount, action.from, action.to);
   if (action.kind === "limit") return command(`/limit ${action.target} auto all`, host);
   if (action.kind === "market") return command(`/market ${action.target}${action.solOnly ? " 100 sol" : ""}`, host);
@@ -299,7 +339,7 @@ const EXACT = /^\s*(stop|status|balance|claim|vip|dust|dashboard)\s*$/i;
 async function byRules(intent: Intent, host: string): Promise<boolean> {
   if (intent.kind === "swap") await runSwap(intent.amount, intent.from, intent.to);
   else if (intent.kind === "volume") await command(`/market ${intent.target}`, host);
-  else if (intent.kind === "stop" || intent.kind === "status" || intent.kind === "balance" || intent.kind === "claim" || intent.kind === "vip" || intent.kind === "dust") await command(`/${intent.kind}`, host);
+  else if (intent.kind === "stop" || intent.kind === "status" || intent.kind === "balance" || intent.kind === "claim" || intent.kind === "vip" || intent.kind === "dust" || intent.kind === "swapall") await command(`/${intent.kind}`, host);
   else return false;
   return true;
 }
@@ -307,6 +347,7 @@ async function byRules(intent: Intent, host: string): Promise<boolean> {
 async function command(text: string, host: string): Promise<void> {
   if (!text.trim().startsWith("/")) {
     if (/^\s*(?:convert\s+dust|dust\s+convert)\s*$/i.test(text)) return command("/dust", host);
+    if (isSwapAll(text, Object.keys(await assetMeta()))) return swapAll();
     const lv = /^\s*(?:limit|maker)\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
     if (lv) return command(`/limit ${lv[1].replace(/\s+/g, "")} auto all`, host);
     const mv = /^\s*market\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
@@ -389,6 +430,7 @@ async function command(text: string, host: string): Promise<void> {
   }
   if (name === "/balance") return send(await balanceText());
   if (name === "/dashboard") return openDashboard(host);
+  if (name === "/swapall") return swapAll();
   if (name === "/dust") {
     if ((await loadMakerJob())?.active || (await loadJob())?.active) return send("A volume job is running. Send /stop first, then convert dust.");
     return send(await convertDust());
@@ -415,7 +457,7 @@ async function command(text: string, host: string): Promise<void> {
   if (name === "/claim") {
     return send(await claimText());
   }
-  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n/dust\n/dashboard\n\nOr type: limit volume 500k / market volume 500k");
+  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n/dust\n/swapall\n/dashboard\n\nOr type: limit volume 500k / market volume 500k");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {

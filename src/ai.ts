@@ -13,7 +13,8 @@ export type Action =
   | { kind: "swap"; amount: number | "all"; from: string; to: string }
   | { kind: "stop" }
   | { kind: "claim" }
-  | { kind: "dust" };
+  | { kind: "dust" }
+  | { kind: "swapall" };
 
 /** Read-only lookups the agent may call as often as it needs. Each returns plain text for the model. */
 export type Readers = Record<"get_balances" | "get_vip_status" | "get_account_volume" | "get_bot_status" | "get_price", (args: Record<string, unknown>) => Promise<string>>;
@@ -53,6 +54,7 @@ const TOOLS = [
   tool("swap", "Swap one asset for another now.", { amount: { type: ["number", "string"], description: "Amount of from_asset, or \"all\"" }, from_asset: { type: "string" }, to_asset: { type: "string" } }, ["amount", "from_asset", "to_asset"]),
   tool("stop_job", "Stop the running volume job."),
   tool("claim_daily_reward", "Claim today's daily reward."),
+  tool("swap_all_to_usdt", "Swap every token held into USDT, one after another. Use this when the user wants all or several tokens turned into USDT, never a single swap."),
   tool("convert_dust", "Convert all small leftover balances (dust, too small to swap or trade) into USDT. Allowed once every 6 hours. Use this, not swap, when the user mentions dust.")
 ];
 
@@ -64,6 +66,7 @@ function toAction(name: string, args: Record<string, unknown>, symbols: string[]
   if (name === "stop_job") return { kind: "stop" };
   if (name === "claim_daily_reward") return { kind: "claim" };
   if (name === "convert_dust") return { kind: "dust" };
+  if (name === "swap_all_to_usdt") return { kind: "swapall" };
   if (name === "swap") {
     const allowed = new Set(symbols.map((symbol) => symbol.toUpperCase()));
     const from = String(args.from_asset ?? "").toUpperCase();
