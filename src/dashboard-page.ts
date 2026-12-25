@@ -166,7 +166,7 @@ function render(d) {
     const fig = el("div", "hero-fig");
     fig.append(el("b", "", "$" + shortUsd(done)), el("span", "", "/ $" + shortUsd(target)));
     const pills = el("div", "hero-pills");
-    const leftEl = el("div", "leftpill", "+ $" + shortUsd(Math.max(0, target - done)) + " left");
+    const leftEl = el("div", "leftpill", "Checkpoint 4");
     pills.append(leftEl);
     hero.append(top, fig, pills);
     const tiles = el("div", "tiles wide");
