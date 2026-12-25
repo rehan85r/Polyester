@@ -88,59 +88,6 @@ export function createPolyesterAuthHeaders(request: PolyesterSignedRequest): Rec
   return headers;
 }
 
-export function getSigningKeyStatus(): { configured: boolean; validFormat: boolean; format: string } {
-  const value = process.env.POLYESTER_API_PRIVATE_KEY?.trim() ?? "";
-  if (!value) return { configured: false, validFormat: false, format: "missing" };
-  if (/^[0-9a-fA-F]{64}$/.test(value)) {
-    try {
-      loadPrivateKey();
-      return { configured: true, validFormat: true, format: "ed25519-seed-hex-32-byte" };
-    } catch {
-      return { configured: true, validFormat: false, format: "invalid" };
-    }
-  }
-  return { configured: true, validFormat: false, format: "unsupported" };
-}
-
-/**
- * Performs a harmless authenticated read probe. The response body is discarded; only the HTTP status is used so account identity and key metadata are never exposed. The Me endpoint accepts API-key authentication without a policy.
- */
-export async function probePolyesterApiKey(): Promise<{
-  httpStatus: number;
-  authentication: "accepted" | "rejected" | "indeterminate";
-  permission: "allowed" | "denied" | "unknown";
-}> {
-  const configuredBaseUrl = process.env.POLYESTER_BASE_URL ?? "https://api.testnet.polyester.com";
-  const baseUrl = configuredBaseUrl.endsWith("/") ? configuredBaseUrl.slice(0, -1) : configuredBaseUrl;
-  const url = `${baseUrl}/auth.v1.AuthService/Me`;
-  const body = "{}";
-  const headers = createPolyesterAuthHeaders({ url, method: "POST", body });
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      ...headers,
-      "Content-Type": "application/json",
-      "Connect-Protocol-Version": "1",
-      "Accept": "application/json"
-    },
-    body
-  });
-  // Consume but never return API response data.
-  await response.arrayBuffer();
-
-  if (response.status >= 200 && response.status < 300) {
-    return { httpStatus: response.status, authentication: "accepted", permission: "allowed" };
-  }
-  if (response.status === 401) {
-    return { httpStatus: response.status, authentication: "rejected", permission: "unknown" };
-  }
-  if (response.status === 403) {
-    return { httpStatus: response.status, authentication: "accepted", permission: "denied" };
-  }
-  return { httpStatus: response.status, authentication: "indeterminate", permission: "unknown" };
-}
-
-
 export type PolyesterBalance = {
   symbol: string;
   available: string;

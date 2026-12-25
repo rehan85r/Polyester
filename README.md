@@ -4,9 +4,10 @@ A private Telegram bot that trades on a Polyester **Testnet** account through th
 
 ## Commands
 
-- `swap 1k USDT to BTC` (also plain chat; asks for confirmation)
-- `volume 1M` runs a volume job across all USDT pairs
-- `/stop`, `/status`, `/balance`, `/claim`, `/vip`, `/cancelswap <key>`
+- `limit volume 500k` or `/limit 500k` runs a volume job with post-only limit orders
+- `market volume 500k` or `/market 500k` runs a volume job with market swaps
+- `swap 1k USDT to BTC`, `swap all to USDT` (also plain chat; runs at once, without confirmation)
+- `/stop`, `/status`, `/balance`, `/claim`, `/vip`, `/dust`, `/swapall`
 
 ## Setup guide (about 15 minutes)
 
@@ -16,7 +17,7 @@ A private Telegram bot that trades on a Polyester **Testnet** account through th
 
 ### 2. Polyester API key
 1. In the Polyester testnet app create an **API key** (Main Account key).
-2. Enable only what the bot needs: read balances, swap (write), and read VIP status. Do not enable withdrawals.
+2. Enable only what the bot needs: read balances, swap, place and cancel orders, read VIP status and statistics, claim the daily reward and convert dust. Do not enable withdrawals.
 3. Copy the key ID and the private key. The private key is shown once.
 
 ### 3. GitHub
@@ -56,7 +57,7 @@ Send `dashboard` to the bot once. It adds a Dashboard button to the chat that op
 ## Troubleshooting
 
 - **Bot does not answer:** check the webhook link returned "Webhook was set", the secret has no special characters, and you redeployed after setting variables.
-- **"Not enough USDT":** USDT may be locked in an unfinished swap or open order. Use `/cancelswap <key>` with the key from the error message, then `/balance`.
-- **Job stopped with an error:** start it again with `volume 200k`. The bot cancels unfilled swaps automatically.
+- **"Not enough USDT":** check `/balance`. USDT may be held by an open order, or be in other tokens (send `swap all to USDT`).
+- **Job stopped with an error:** fix what the message says and start a new job. A stopped job is never resumed.
 
 Testnet only. Never commit keys.
