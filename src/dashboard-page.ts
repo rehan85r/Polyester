@@ -34,7 +34,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .pill{font-size:11.5px;font-weight:500;border-radius:6px;padding:5px 11px;background:#F7F7F7;color:var(--muted);white-space:nowrap}
 .pill.on{background:#ecfdf5;color:#047857}
 .pill.ink{color:var(--text)}
-.hero{background:#fff;padding:18px 16px 20px;border-radius:20px}
+.hero{background:#0A0A0A;color:#fff;padding:18px 16px 20px;border-radius:20px;border-color:#0A0A0A}.hero .kicker,.hero .fig b,.hero .vbadge b{color:#fff}.hero .vbar{background:#2a2a2a}.hero .chips .pill{background:#1a1a1a;border-color:rgba(255,255,255,.14);color:#fff}
 .meter-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .kicker{font-size:18px;font-weight:500;letter-spacing:-.3px;color:var(--text)}
 .fig{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
