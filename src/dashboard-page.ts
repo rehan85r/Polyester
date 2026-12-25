@@ -9,7 +9,7 @@ export const PAGE = `<!doctype html>
 <title>Polyester Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{
   color-scheme:light;
@@ -23,7 +23,7 @@ export const PAGE = `<!doctype html>
   --shadow:0 1px 2px rgba(10,10,10,.04),0 10px 28px rgba(10,10,10,.05);
 }
 *{box-sizing:border-box;margin:0;padding:0}
-body{letter-spacing:-.01em;background:var(--bg);color:var(--text);font:400 14px/1.5 InterVariable,Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;min-height:100vh;-webkit-font-smoothing:antialiased}
+body{letter-spacing:-.01em;background:var(--bg);color:var(--text);font:400 14px/1.5 Geist,InterVariable,Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;min-height:100vh;-webkit-font-smoothing:antialiased}
 main{min-width:0;max-width:1080px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
 .sub{color:var(--muted);font-size:12.5px;font-weight:400;margin-top:1px}
 #content{display:grid;gap:14px}
