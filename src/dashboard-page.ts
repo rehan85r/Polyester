@@ -24,31 +24,8 @@ export const PAGE = `<!doctype html>
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{letter-spacing:-.01em;background:var(--bg);color:var(--text);font:400 14px/1.5 InterVariable,Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;min-height:100vh;-webkit-font-smoothing:antialiased}
-.shell{display:flex;min-height:calc(100vh - 50px)}
-.side{width:232px;flex:none;background:#fff;border-right:1px solid var(--line);padding:18px 12px 16px;display:flex;flex-direction:column;position:sticky;top:50px;height:calc(100vh - 50px)}
-.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}
-.brand strong{font-size:16px;font-weight:500;letter-spacing:-.3px}
-.brand span{display:block;color:var(--muted);font-size:11px;font-weight:500;margin-top:1px}
-.nav{display:flex;flex-direction:column;gap:4px}
-.navbtn{width:100%;text-align:left;border:0;background:transparent;border-radius:6px;padding:10px 12px;font:inherit;font-weight:500;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:10px}
-.navbtn svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.navbtn.on{background:#fff0f6;color:var(--pink)}
-.navbtn:hover{background:#F7F7F7}
-.navbtn.on:hover{background:#fff0f6}
-.side-foot{margin-top:auto;padding:12px 10px 4px;color:var(--muted);font-size:11.5px;font-weight:500}
-.backdrop{display:none}
-.menu-btn{display:none;width:30px;height:30px;border:0;border-radius:6px;background:transparent;color:var(--text);cursor:pointer;place-items:center}
-.menu-btn svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
-main{flex:1;min-width:0;max-width:1080px;margin:0;padding:20px 20px calc(40px + env(safe-area-inset-bottom))}
-header{height:50px;display:flex;align-items:center;gap:5px;padding:0 20px;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:40}
-.header-brand{display:flex;align-items:center;gap:5px;min-width:0}
-.logo{width:40px;height:40px;flex:none;display:block}
-.logo svg{width:40px;height:40px;display:block}
-h1{font-size:20px;font-weight:500;letter-spacing:-.4px}
+main{min-width:0;max-width:1080px;margin:0 auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
 .sub{color:var(--muted);font-size:12.5px;font-weight:400;margin-top:1px}
-.live{margin-left:auto;position:relative;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:6px;padding:7px 12px;white-space:nowrap}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--positive);box-shadow:0 0 0 4px rgba(18,163,106,.16)}
-.live.err .dot{background:#e11d48;box-shadow:0 0 0 4px rgba(225,29,72,.16)}
 #content{display:grid;gap:14px}
 section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px;min-width:0;}
 h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin-bottom:16px}
@@ -114,33 +91,13 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 @keyframes sh{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.skel{animation:none}}
 @media (min-width:780px){#content{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:1/-1}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media (max-width:860px){.side{background:#fff;position:fixed;z-index:30;left:0;top:50px;height:calc(100vh - 50px);transform:translateX(-105%);transition:transform .2s ease;}body.nav-open .side{transform:none}.backdrop{position:fixed;top:50px;right:0;bottom:0;left:0;background:rgba(10,10,10,.36);z-index:20}body.nav-open .backdrop{display:block}.menu-btn{display:grid}main{padding:16px 16px calc(32px + env(safe-area-inset-bottom))}header{padding:0 16px}}
+
 </style>
 </head>
 <body>
-<header>
-<button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg></button>
-<div class="header-brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 1080 1080" xmlns="http://www.w3.org/2000/svg"><path d="M695.411 668.917C688.302 672.37 681.057 668.578 679.838 661.13L679.771 661.062C662.099 553 625.198 447.036 572.521 348.927C568.932 342.156 570.422 333.896 576.041 331.323C629.057 306.135 712.745 348.047 755.672 440.469C798.937 532.891 766.708 636.146 695.411 668.917Z" fill="#FF216F"/><path d="M215 540C215 360.505 360.505 215 540 215C719.495 215 865 360.505 865 540C865 719.495 719.495 865 540 865C360.505 865 215 719.495 215 540ZM430.245 581.505C482.651 704.938 606.286 770.479 706.427 727.958C806.568 685.438 845.297 550.901 792.891 427.536C740.484 304.104 616.849 238.562 516.708 281.083C416.568 323.604 377.839 458.141 430.245 581.505Z" fill-rule="evenodd" clip-rule="evenodd" fill="#FF216F"/></svg></div><h1>Polyester</h1></div>
-<div class="live" id="live"><span class="dot"></span><span id="updated">Loading</span></div>
-</header>
-<div class="shell">
-<aside class="side" id="side">
-<nav class="nav" id="nav">
-<button class="navbtn on" type="button" data-nav="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>Overview</button>
-<button class="navbtn" type="button" data-nav="volume"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>Volume</button>
-<button class="navbtn" type="button" data-nav="bot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>Agent</button>
-<button class="navbtn" type="button" data-nav="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Activity</button>
-<button class="navbtn" type="button" data-nav="vip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg>VIP</button>
-<button class="navbtn" type="button" data-nav="balances"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Balances</button>
-</nav>
-<div class="side-foot">Read only</div>
-</aside>
-<div class="backdrop" id="backdrop"></div>
 <main>
-
 <div id="content"><section class="skel wide"></section><section class="skel wide"></section><section class="skel"></section><section class="skel"></section></div>
 </main>
-</div>
 <script>
 const whole = n => Math.floor(Number(n) + 1e-6).toLocaleString("en-US");
 const money = n => "$" + whole(n);
@@ -159,13 +116,7 @@ const row = (s, label, value) => { const r = el("div", "row"); r.append(el("span
 const pctOf = (a, b) => b > 0 ? Math.min(100, a / b * 100) : 0;
 const missing = s => s.append(el("div", "sub", "Could not load this section."));
 let selected = null;
-let view = "all";
-function pane(node, name) { if (node) node.dataset.pane = name; return node; }
-function applyView() {
-  document.body.dataset.view = view;
-  for (const b of document.querySelectorAll(".navbtn")) b.classList.toggle("on", b.dataset.nav === view);
-  for (const s of document.querySelectorAll("[data-pane]")) s.hidden = view !== "all" && s.dataset.pane !== view;
-}
+function pane(node) { return node; }
 
 function render(d) {
   document.getElementById("content").textContent = "";
@@ -287,7 +238,6 @@ function render(d) {
     r.append(coin, el("b", "", qty(x.available) + (x.reserved > 0 ? " (+" + qty(x.reserved) + " reserved)" : "")));
     w.append(r);
   }
-  applyView();
 }
 
 // Telegram passes the signed launch data in the address after "#". Reading it here avoids loading a script from telegram.org.
@@ -305,14 +255,11 @@ let busy = false;
 async function load() {
   if (busy || document.hidden) return;
   busy = true;
-  const live = document.getElementById("live"), label = document.getElementById("updated");
   try {
     const r = await fetch("/api/dashboard?data=1", { cache: "no-store", headers: { "X-Telegram-Init-Data": initData } });
     if (r.status === 401) {
       try { localStorage.removeItem(CACHE); } catch (e) {}
       document.getElementById("content").replaceChildren(el("section", "wide", "Open this dashboard from your Telegram bot. If it is already open there, close it and open it again."));
-      live.classList.add("err");
-      label.textContent = "Locked";
       busy = false;
       return;
     }
@@ -320,22 +267,14 @@ async function load() {
     const d = await r.json();
     render(d);
     try { localStorage.setItem(CACHE, JSON.stringify(d)); } catch (e) {}
-    live.classList.remove("err");
-    label.textContent = new Date(d.updatedAt).toLocaleTimeString("en-GB");
-  } catch (e) {
-    live.classList.add("err");
-    label.textContent = "Retrying";
-  }
+  } catch (e) {}
   busy = false;
 }
-for (const b of document.querySelectorAll(".navbtn")) b.addEventListener("click", () => { view = b.dataset.nav; applyView(); document.body.classList.remove("nav-open"); });
-document.getElementById("menuBtn").addEventListener("click", () => document.body.classList.toggle("nav-open"));
-document.getElementById("backdrop").addEventListener("click", () => document.body.classList.remove("nav-open"));
 if (initData) {
   // Show the last figures at once, then replace them with fresh ones.
   try {
     const last = JSON.parse(localStorage.getItem(CACHE));
-    if (last) { render(last); document.getElementById("updated").textContent = "Updating"; }
+    if (last) render(last);
   } catch (e) {}
   load();
   setInterval(load, 20000);
