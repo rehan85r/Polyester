@@ -39,7 +39,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .hero:after{content:"";position:absolute;right:-28px;top:-20px;width:176px;height:176px;border-radius:50%;border:1px solid rgba(255,33,111,.35);pointer-events:none}
 .hero-top,.hero-fig,.hero-pills{position:relative}
 .hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.since{color:rgba(255,255,255,.8);font-size:15px;font-weight:500}
+.since{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,.8);font-size:15px;font-weight:500}.since svg{width:16px;height:16px;display:block;flex:none}
 .vipchip{display:flex;align-items:center;gap:6px;background:#23232a;color:#fff;border-radius:999px;padding:7px 12px 7px 10px;font-size:15px;font-weight:600;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .vipchip svg{width:14px;height:14px;display:block;color:#FF216F;flex:none}
 .hero-fig{display:flex;align-items:baseline;gap:8px;margin-top:12px}
@@ -157,8 +157,10 @@ function render(d) {
     const target = live && live.nextVolume > 0 ? Number(live.nextVolume) : step[0];
     const pct = target > 0 ? Math.max(0, Math.min(100, done / target * 100)) : 100;
     const top = el("div", "hero-top");
-    const sinceText = acc.lifetime.since ? "Volume \u2022 Since " + new Date(acc.lifetime.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "Volume";
-    top.append(el("div", "since", sinceText));
+    const since = el("div", "since");
+    since.innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="6" y="20" width="6" height="10" rx="2" fill="currentColor"/><rect x="15" y="14" width="6" height="16" rx="2" fill="currentColor"/><rect x="24" y="7" width="6" height="23" rx="2" fill="currentColor"/></svg>';
+    since.append(el("span", "", "Total Volume"));
+    top.append(since);
     const vip = el("div", "vipchip");
     vip.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.2 21.2 8.8 17.7 20.2H6.3L2.8 8.8Z"/></svg>';
     vip.append(el("span", "", "VIP " + (live && live.tier != null ? live.tier : goal)));
