@@ -158,7 +158,7 @@ function render(d) {
     const tiles = el("div", "tiles wide");
     const specs = [
       ["pink", "Balance", d.balanceUsd == null ? "\u2014" : "$" + shortUsd(d.balanceUsd), '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="6" y="13" width="24" height="15" rx="4" fill="#fff"/><rect x="6" y="13" width="24" height="5" rx="2" fill="#FF216F"/><circle cx="25" cy="23" r="2" fill="#FF216F"/></svg>'],
-      ["ink", "Today vol.", money(acc.today.volume), '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="6" y="20" width="6" height="10" rx="2" fill="rgba(255,255,255,.4)"/><rect x="15" y="14" width="6" height="16" rx="2" fill="rgba(255,255,255,.72)"/><rect x="24" y="7" width="6" height="23" rx="2" fill="#FF216F"/></svg>'],
+      ["ink", "Today Volume", money(acc.today.volume), '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="6" y="20" width="6" height="10" rx="2" fill="rgba(255,255,255,.4)"/><rect x="15" y="14" width="6" height="16" rx="2" fill="rgba(255,255,255,.72)"/><rect x="24" y="7" width="6" height="23" rx="2" fill="#FF216F"/></svg>'],
       ["blue", "Total trades", whole(acc.lifetime.trades), '<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="14" cy="18" r="8" fill="rgba(255,255,255,.4)"/><circle cx="22" cy="18" r="8" fill="rgba(255,255,255,.88)"/></svg>'],
       ["green", "Total fees", money(acc.lifetime.fees), '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="9" y="6" width="18" height="24" rx="4" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="1.6"/><path d="M13 14h10M13 19h10M13 24h6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>']
     ];
