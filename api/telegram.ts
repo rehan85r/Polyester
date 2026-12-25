@@ -22,56 +22,39 @@ function equal(a: string | undefined, b: string | undefined): boolean {
   return timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
-async function send(text: string): Promise<void> {
+/** Calls the Telegram Bot API for the owner's chat. Does nothing until the bot is configured. */
+async function telegram(method: string, body: Record<string, unknown>): Promise<Response | null> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return;
-  await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text })
-  });
-}
-
-/** Sends an AI reply with bold text and bullets; falls back to plain text if Telegram rejects the markup. */
-async function sendRich(text: string): Promise<void> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return;
-  const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text: toTelegramHtml(text), parse_mode: "HTML" })
-  });
-  if (!response.ok) await send(text);
-}
-
-/** Shows "typing..." while the agent thinks. */
-async function typing(): Promise<void> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return;
-  await fetch(`https://api.telegram.org/bot${token}/sendChatAction`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, action: "typing" })
-  }).catch(() => undefined);
-}
-
-/** Puts a Dashboard button in the chat's menu and sends one in a message. */
-async function openDashboard(host: string): Promise<void> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return;
-  const web_app = { url: `https://${host}/api/dashboard` };
-  const call = (method: string, body: Record<string, unknown>) => fetch(`https://api.telegram.org/bot${token}/${method}`, {
+  if (!token || !chatId) return null;
+  return fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, ...body })
   });
-  await call("setChatMenuButton", { menu_button: { type: "web_app", text: "Open", web_app } });
-  const response = await call("sendMessage", { text: "📊 Dashboard", reply_markup: { inline_keyboard: [[{ text: "Open Dashboard", web_app }]] } });
-  if (!response.ok) await send("⚠️ Could not add the Dashboard button.");
+}
+
+async function send(text: string): Promise<void> {
+  await telegram("sendMessage", { text });
+}
+
+/** Sends an AI reply with bold text and bullets; falls back to plain text if Telegram rejects the markup. */
+async function sendRich(text: string): Promise<void> {
+  const response = await telegram("sendMessage", { text: toTelegramHtml(text), parse_mode: "HTML" });
+  if (response && !response.ok) await send(text);
+}
+
+/** Shows "typing..." while the agent thinks. */
+async function typing(): Promise<void> {
+  await telegram("sendChatAction", { action: "typing" }).catch(() => undefined);
+}
+
+/** Puts a Dashboard button in the chat's menu and sends one in a message. */
+async function openDashboard(host: string): Promise<void> {
+  const web_app = { url: `https://${host}/api/dashboard` };
+  await telegram("setChatMenuButton", { menu_button: { type: "web_app", text: "Open", web_app } });
+  const response = await telegram("sendMessage", { text: "📊 Dashboard", reply_markup: { inline_keyboard: [[{ text: "Open Dashboard", web_app }]] } });
+  if (response && !response.ok) await send("⚠️ Could not add the Dashboard button.");
 }
 
 async function chain(host: string): Promise<void> {
@@ -175,6 +158,7 @@ async function work(host: string): Promise<void> {
     await endJobs(`Error: ${(error instanceof Error ? error.message : String(error)).slice(0, 300)}`);
   } finally {
     await kv(["DEL", LOCK_KEY]).catch(() => undefined);
+    setHardDeadline(Number.POSITIVE_INFINITY);
   }
   if (active) await chain(host);
 }
@@ -257,7 +241,6 @@ async function runSwap(amount: number | "all", from: string, to: string): Promis
 async function swapAll(): Promise<void> {
   if ((await loadMakerJob())?.active || (await loadJob())?.active) return send("A volume job is running. Send /stop first, then swap.");
   const deadline = Date.now() + 270_000;
-  setHardDeadline(Date.now() + 285_000);
   const meta = await assetMeta();
   const held = (await getPolyesterBalances()).filter((row) => row.symbol !== "USDT" && meta[row.symbol] && decToBig(row.available) > 0n);
   if (!held.length) return send("No tokens to swap. Everything is already in USDT.");
@@ -351,7 +334,7 @@ async function command(text: string, host: string): Promise<void> {
     const lv = /^\s*(?:limit|maker)\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
     if (lv) return command(`/limit ${lv[1].replace(/\s+/g, "")} auto all`, host);
     const mv = /^\s*market\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
-    if (mv) return command(`/market ${parseAmount(mv[1].replace(/\s+/g, ""))}`, host);
+    if (mv) return command(`/market ${mv[1].replace(/\s+/g, "")}`, host);
     const exact = EXACT.exec(text);
     if (exact) return command(`/${exact[1].toLowerCase()}`, host);
     const symbols = Object.keys(await assetMeta());
@@ -388,7 +371,8 @@ async function command(text: string, host: string): Promise<void> {
   }
   if (name === "/market") {
     if ((await loadMakerJob())?.active || (await loadJob())?.active) return send("A job is already running. Send /stop first.");
-    const target = Number(args[0]);
+    if (await kv(["GET", LOCK_KEY])) return send("A worker is still active (or just stopped). Wait a few minutes and try again.");
+    const target = parseAmount(args[0]);
     const mode = args.some((arg) => arg.toLowerCase() === "sol") ? "sol" : "all";
     const minUsdt = args[1] && !Number.isNaN(Number(args[1])) ? Number(args[1]) : 100;
     if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(minUsdt) || minUsdt < 0) {
@@ -422,8 +406,6 @@ async function command(text: string, host: string): Promise<void> {
   if (name === "/status") {
     const mj = await loadMakerJob();
     if (mj?.active) return send(await makerStatus(mj, await totalVolume()));
-  }
-  if (name === "/status") {
     const sj = await loadJob();
     if (!sj?.active) return send("🤖 Bot Not Running");
     return send(`${statusText(sj)}\n\nBot lifetime volume (all jobs): ${num(await totalVolume())}`);

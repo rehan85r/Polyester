@@ -9,7 +9,6 @@ export type Intent =
   | { kind: "vip" }
   | { kind: "dust" }
   | { kind: "swapall" }
-  | { kind: "chat"; reply: string }
   | { kind: "unknown" };
 
 export function parseAmount(text: string): number | null {

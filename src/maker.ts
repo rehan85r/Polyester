@@ -50,7 +50,6 @@ type Pair = {
   minNotionalQuote: string;
   status?: string;
 };
-type RpcError = Error & { message: string };
 type Order = { status?: string; cumQtyScaled?: string; avgPriceTicks?: string; leavesQtyScaled?: string };
 
 export async function loadMakerJob(): Promise<MakerJob | null> {
@@ -82,13 +81,6 @@ async function getPairs(): Promise<NamedPair[]> {
   }));
 }
 const tradable = (p: Pair) => !p.status || p.status === "PAIR_STATUS_ENABLED";
-
-async function getPair(symbol: string): Promise<NamedPair> {
-  const pair = (await getPairs()).find((p) => p.symbol === symbol);
-  if (!pair) throw new Error(`Unknown pair ${symbol}`);
-  if (!tradable(pair)) throw new Error(`${symbol} is not tradable (${pair.status})`);
-  return pair;
-}
 
 /** Live best bid / best ask in USDT for one asset, or null if there is no book. */
 export async function livePrice(asset: string): Promise<{ bid: number; ask: number } | null> {
@@ -223,7 +215,6 @@ async function usdtAvailable(): Promise<number> {
 }
 
 export async function makerSummary(job: MakerJob): Promise<string> {
-  const mins = Math.max(1, Math.round((Date.now() - new Date(job.startedAt).getTime()) / 60000));
   const holding = BigInt(job.holdScaled) > 0n;
   const completed = job.note === "target reached";
   let end: number | undefined;
@@ -240,7 +231,7 @@ export async function makerSummary(job: MakerJob): Promise<string> {
     const fees = Math.max(0, job.startUsdt + (job.proceeds - job.cost) - end);
     lines.push(`💵 Fees: $${num(fees)}`);
   }
-  lines.push(`⏳ Time: ${mins}m`);
+  lines.push(`⏳ Time: ${minsSince(job.startedAt)}m`);
   if (end !== undefined) lines.push(`💰 Balance: $${num(end)}`);
   if (holding) lines.push("Still holding some token (check /balance).");
   // Error stops carry their reason inside the same message.
@@ -438,13 +429,8 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
     const reached = Math.floor(job.fills / 25);
     if (job.active && reached > (job.milestones ?? 0) && job.done < job.target) {
       job.milestones = reached;
-      let feeLine = "";
-      try {
-        if (job.startUsdt !== undefined) {
-          const nowUsdt = await usdtAvailable();
-          feeLine = `\n💵 Fees: $${num(Math.max(0, job.startUsdt + (job.proceeds - job.cost) - nowUsdt))}`;
-        }
-      } catch { /* balance is optional */ }
+      const fees = await runningFees(job);
+      const feeLine = fees === undefined ? "" : `\n💵 Fees: $${num(fees)}`;
       await notify(`🚨 Volume Update\n\n📊 Volume: ${num(job.done)}\n✅ Filled Orders: ${num(reached * 25)}${feeLine}\n⏳ Time: ${minsSince(job.startedAt)}m`);
     }
     await persist(job);

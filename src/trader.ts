@@ -2,8 +2,6 @@ import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
 import { num, qty } from "./format.js";
 
 /** SOL/USDT round-trip volume trader. State lives in an Upstash/Vercel KV store so a job survives across serverless invocations. */
-const USDT = 1;
-const SOL = 4;
 const E18 = 10n ** 18n;
 const JOB_KEY = "polyester:trader:job";
 
@@ -81,14 +79,6 @@ function e18ToBig(value: E18Value | undefined): bigint {
 export function decToBig(value: string): bigint {
   const [whole, fraction = ""] = value.split(".");
   return BigInt(whole || "0") * E18 + BigInt((fraction + "0".repeat(18)).slice(0, 18));
-}
-
-/** Floors an E18 amount to 6 decimals and returns the decimal string. */
-export function floor6(units: bigint): string {
-  const micro = units / 10n ** 12n;
-  const whole = micro / 1_000_000n;
-  const frac = (micro % 1_000_000n).toString().padStart(6, "0");
-  return `${whole}.${frac}`;
 }
 
 export function toNumber(units: bigint): number {
