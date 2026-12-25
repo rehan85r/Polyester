@@ -49,7 +49,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .pctpill{position:relative;overflow:hidden;flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:50px;border-radius:999px;background:#fff;color:#16161a;font-size:15px;font-weight:600;padding-bottom:6px}
 .pctpill .bolt{width:15px;height:15px;color:#FF216F;flex:none}
 .pctpill .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:16px}
-.leftpill{display:flex;align-items:center;justify-content:center;height:50px;border-radius:999px;background:#1a1a20;color:#fff;border:1.5px solid rgba(255,255,255,.62);font-size:14px;font-weight:500;padding:0 16px;text-align:center}
+.leftpill{display:flex;align-items:center;justify-content:center;height:40px;border-radius:999px;background:#1a1a20;color:#fff;border:1.5px solid rgba(255,255,255,.62);font-size:14px;font-weight:500;padding:0 16px;text-align:center}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .tile{min-height:125px;padding:16px 14px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;border:0;border-radius:28px}
 .tile.pink{background:#FF216F}
