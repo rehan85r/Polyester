@@ -49,7 +49,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .pctpill{position:relative;overflow:hidden;flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:50px;border-radius:999px;background:#fff;color:#16161a;font-size:15px;font-weight:600;padding-bottom:6px}
 .pctpill .bolt{width:15px;height:15px;color:#FF216F;flex:none}
 .pctpill .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:16px}
-.leftpill{flex:1.15;display:flex;align-items:center;justify-content:center;height:50px;border-radius:999px;background:#1a1a20;color:#fff;border:1.5px solid rgba(255,255,255,.62);font-size:14px;font-weight:500;padding:0 10px;text-align:center}
+.leftpill{display:flex;align-items:center;justify-content:center;height:50px;border-radius:999px;background:#1a1a20;color:#fff;border:1.5px solid rgba(255,255,255,.62);font-size:14px;font-weight:500;padding:0 16px;text-align:center}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .tile{min-height:125px;padding:16px 14px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;border:0;border-radius:28px}
 .tile.pink{background:#FF216F}
@@ -166,11 +166,8 @@ function render(d) {
     const fig = el("div", "hero-fig");
     fig.append(el("b", "", "$" + shortUsd(done)), el("span", "", "/ $" + shortUsd(target)));
     const pills = el("div", "hero-pills");
-    const pctEl = el("div", "pctpill");
-    pctEl.innerHTML = '<svg class="bolt" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><svg class="wave" viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12c16-10 32-10 48 0s32 10 48 0 32-10 48 0 32 10 56 0V24H0Z" fill="#ffd0e0"/><path d="M0 16c18-8 34-8 50 0s32 8 50 0 32-8 50 0 32 8 50 0V24H0Z" fill="#ff8ab5"/></svg>';
-    pctEl.append(el("b", "", (Math.round(pct * 10) / 10).toFixed(1) + "%"));
     const leftEl = el("div", "leftpill", "+ $" + shortUsd(Math.max(0, target - done)) + " left");
-    pills.append(pctEl, leftEl);
+    pills.append(leftEl);
     hero.append(top, fig, pills);
     const tiles = el("div", "tiles wide");
     const specs = [
