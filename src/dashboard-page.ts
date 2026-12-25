@@ -161,7 +161,7 @@ function render(d) {
     top.append(el("div", "since", sinceText));
     const vip = el("div", "vipchip");
     vip.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.2 21.2 8.8 17.7 20.2H6.3L2.8 8.8Z"/></svg>';
-    vip.append(el("span", "", "VIP " + goal));
+    vip.append(el("span", "", "VIP " + (live && live.tier != null ? live.tier : goal)));
     top.append(vip);
     const fig = el("div", "hero-fig");
     fig.append(el("b", "", "$" + shortUsd(done)), el("span", "", "/ $" + shortUsd(target)));
