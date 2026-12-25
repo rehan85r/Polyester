@@ -53,7 +53,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .tile{min-height:148px;padding:16px 14px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;border:0;border-radius:28px}
 .tile.pink{background:#FF216F}
-.tile.ink{background:#F7931A}
+.tile.ink{background:#12B5A0}
 .tile.blue{background:#2457E6}
 .tile.green{background:#187A48}
 .tile .label{color:rgba(255,255,255,.94);font-size:16px;font-weight:500}
