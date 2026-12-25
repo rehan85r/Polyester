@@ -34,29 +34,35 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .pill{font-size:11.5px;font-weight:500;border-radius:6px;padding:5px 11px;background:#F7F7F7;color:var(--muted);white-space:nowrap}
 .pill.on{background:#ecfdf5;color:#047857}
 .pill.ink{color:var(--text)}
-.hero{background:#0A0A0A;color:#fff;padding:18px 16px 20px;border-radius:20px;border-color:#0A0A0A}.hero .kicker,.hero .fig b,.hero .vbadge b{color:#fff}.hero .vbar{background:#2a2a2a}.hero .chips .pill{background:#1a1a1a;border-color:rgba(255,255,255,.14);color:#fff}
-.meter-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.kicker{font-size:18px;font-weight:500;letter-spacing:-.3px;color:var(--text)}
-.fig{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
-.fig b{font-size:18px;font-weight:500;letter-spacing:-.3px}
-.fig span{color:#9a9a9a;font-size:18px;font-weight:500}
-.bar-row{display:flex;align-items:center;gap:14px;margin-top:22px}
-.vbar{position:relative;flex:1;height:8px;border-radius:99px;background:#ececec;overflow:visible}
-.vfill{position:absolute;left:0;top:0;height:8px;width:0;border-radius:99px;background:#FF216F}
-.knob{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #FF216F;transform:translate(-50%,-50%)}
-.vbadge{width:50px;height:50px;flex:none;border-radius:50%;border:1.5px solid #FF216F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
-.vbadge svg{width:16px;height:16px;display:block;color:#FF216F}
-.vbadge b{font-size:10px;font-weight:500;color:var(--text);line-height:1.1}
-.with-icon{display:flex;align-items:center;gap:6px}
-.vicon{width:16px;height:16px;flex:none;display:grid;place-items:center;color:var(--muted)}
-.vicon svg{width:16px;height:16px;display:block}
-.avatar{display:inline-block;width:35px;height:35px;margin:-6px 10px 0 0;vertical-align:middle;border-radius:50%;background:url(${AGENT_AVATAR}) center/cover;box-shadow:inset 0 0 0 1px var(--line)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.chips .pill{background:#F7F7F7;border:1px solid var(--line)}
+.hero{position:relative;overflow:hidden;background:#0B0B10;color:#fff;padding:18px 16px 16px;border-radius:28px;border-color:#0B0B10}
+.hero:before{content:"";position:absolute;right:-52px;top:-42px;width:220px;height:220px;background-image:radial-gradient(circle,#FF216F 1.35px,transparent 1.6px);background-size:13px 13px;-webkit-mask-image:radial-gradient(circle at 58% 46%,#000 18%,transparent 68%);mask-image:radial-gradient(circle at 58% 46%,#000 18%,transparent 68%);pointer-events:none}
+.hero:after{content:"";position:absolute;right:-28px;top:-20px;width:176px;height:176px;border-radius:50%;border:1px solid rgba(255,33,111,.35);pointer-events:none}
+.hero-top,.hero-fig,.hero-pills{position:relative}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.since{color:rgba(255,255,255,.78);font-size:14px;font-weight:500}
+.vipchip{display:flex;align-items:center;gap:6px;background:#23232a;color:#fff;border-radius:999px;padding:7px 12px 7px 10px;font-size:14px;font-weight:600;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.vipchip svg{width:14px;height:14px;display:block;color:#FF216F;flex:none}
+.hero-fig{display:flex;align-items:baseline;gap:8px;margin-top:12px}
+.hero-fig b{font-size:clamp(30px,8.4vw,40px);font-weight:600;letter-spacing:-.045em;line-height:1}
+.hero-fig span{color:#8e8e98;font-size:clamp(16px,4.4vw,22px);font-weight:500}
+.hero-pills{display:flex;gap:10px;margin-top:16px}
+.pctpill{position:relative;overflow:hidden;flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:50px;border-radius:999px;background:#fff;color:#16161a;font-size:15px;font-weight:600;padding-bottom:6px}
+.pctpill .bolt{width:15px;height:15px;color:#FF216F;flex:none}
+.pctpill .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:16px}
+.leftpill{flex:1.15;display:flex;align-items:center;justify-content:center;height:50px;border-radius:999px;background:#1a1a20;color:#fff;border:1.5px solid rgba(255,255,255,.62);font-size:14px;font-weight:500;padding:0 10px;text-align:center}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.tile{padding:16px}
-.tile .label{color:var(--muted);font-size:13px;font-weight:400}
-.tile .value{font-size:clamp(18px,5.6vw,22px);font-weight:500;letter-spacing:-.02em;margin-top:8px;overflow-wrap:anywhere}
+.tile{min-height:148px;padding:16px 14px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;border:0;border-radius:28px}
+.tile.pink{background:#FF216F}
+.tile.ink{background:#16161c}
+.tile.blue{background:#2457E6}
+.tile.green{background:#187A48}
+.tile .label{color:rgba(255,255,255,.94);font-size:16px;font-weight:500}
+.tile-top,.tile-bot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tile-ico{width:34px;height:34px;display:grid;place-items:center;flex:none}
+.tile-ico svg{width:32px;height:32px;display:block}
+.tile .value{font-size:clamp(24px,6.4vw,32px);font-weight:600;letter-spacing:-.04em;line-height:1;margin:0}
+.chev{font-size:22px;line-height:1;opacity:.92}
+
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .row span{color:var(--muted);font-weight:400}
 .row b{text-align:right;font-weight:500}
@@ -90,7 +96,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .skel{height:120px;background:linear-gradient(90deg,#fff 30%,#F7F7F7 50%,#fff 70%);background-size:200% 100%;animation:sh 1.3s linear infinite}
 @keyframes sh{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.skel{animation:none}}
-@media (min-width:780px){#content{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:1/-1}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:780px){#content{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:1/-1}}
 
 </style>
 </head>
@@ -133,39 +139,38 @@ function render(d) {
     const done = live ? Number(live.volume) : Number(acc.lifetime.volume);
     const target = live && live.nextVolume > 0 ? Number(live.nextVolume) : step[0];
     const pct = target > 0 ? Math.max(0, Math.min(100, done / target * 100)) : 100;
-    const meter = el("div", "meter");
-    const top = el("div", "meter-top");
-    const fig = el("div", "fig");
-    fig.append(el("b", "", "$" + compact(done)), el("span", "", "/ $" + compact(target)));
-    top.append(el("div", "kicker", "Volume"), fig);
-    const row = el("div", "bar-row");
-    const track = el("div", "vbar"), fill = el("div", "vfill"), knob = el("i", "knob");
-    fill.style.width = pct + "%";
-    knob.style.left = pct + "%";
-    track.append(fill, knob);
-    const vip = el("div", "vbadge");
-    vip.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.83 2.38a2 2 0 0 1 2.34 0l8 5.74a2 2 0 0 1 .73 2.25l-3.04 9.26a2 2 0 0 1-1.9 1.37H7.04a2 2 0 0 1-1.9-1.37L2.1 10.37a2 2 0 0 1 .73-2.25z"/></svg>';
-    vip.append(el("b", "", "VIP " + goal));
-    row.append(track, vip);
-    meter.append(top, row);
-    hero.append(meter);
-    if (acc.lifetime.since) {
-      const chips = el("div", "chips");
-      chips.append(el("span", "pill ink", "Since " + new Date(acc.lifetime.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })));
-      hero.append(chips);
-    }
+    const top = el("div", "hero-top");
+    const sinceText = acc.lifetime.since ? "Since " + new Date(acc.lifetime.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "Volume";
+    top.append(el("div", "since", sinceText));
+    const vip = el("div", "vipchip");
+    vip.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.2 21.2 8.8 17.7 20.2H6.3L2.8 8.8Z"/></svg>';
+    vip.append(el("span", "", "VIP " + goal));
+    top.append(vip);
+    const fig = el("div", "hero-fig");
+    fig.append(el("b", "", "$" + shortUsd(done)), el("span", "", "/ $" + shortUsd(target)));
+    const pills = el("div", "hero-pills");
+    const pctEl = el("div", "pctpill");
+    pctEl.innerHTML = '<svg class="bolt" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><svg class="wave" viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12c16-10 32-10 48 0s32 10 48 0 32-10 48 0 32 10 56 0V24H0Z" fill="#ffd0e0"/><path d="M0 16c18-8 34-8 50 0s32 8 50 0 32-8 50 0 32 8 50 0V24H0Z" fill="#ff8ab5"/></svg>';
+    pctEl.append(el("b", "", (Math.round(pct * 10) / 10).toFixed(1) + "%"));
+    const leftEl = el("div", "leftpill", "+ $" + shortUsd(Math.max(0, target - done)) + " left");
+    pills.append(pctEl, leftEl);
+    hero.append(top, fig, pills);
     const tiles = el("div", "tiles wide");
-    for (const [label, value] of [["Balance", d.balanceUsd == null ? "\u2014" : "$" + shortUsd(d.balanceUsd)], ["Today Volume", money(acc.today.volume)], ["Total Trades", whole(acc.lifetime.trades)], ["Total Fees", money(acc.lifetime.fees)]]) {
-      const t = el("section", "tile");
-      t.append(el("div", "label", label), el("div", "value", value));
-      const art = { "Balance": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>', "Today Volume": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21v-6"/><path d="M12 21V3"/><path d="M19 21V9"/></svg>', "Total Trades": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>', "Total Fees": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17V7"/><path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></svg>' }[label];
-      if (art) {
-        const icon = el("div", "vicon");
-        icon.setAttribute("aria-hidden", "true");
-        icon.innerHTML = art;
-        t.firstChild.classList.add("with-icon");
-        t.firstChild.prepend(icon);
-      }
+    const specs = [
+      ["pink", "Balance", d.balanceUsd == null ? "\u2014" : "$" + shortUsd(d.balanceUsd), '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="6" y="13" width="24" height="15" rx="4" fill="#fff"/><rect x="6" y="13" width="24" height="5" rx="2" fill="#FF216F"/><circle cx="25" cy="23" r="2" fill="#FF216F"/></svg>'],
+      ["ink", "Today vol.", money(acc.today.volume), '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="6" y="20" width="6" height="10" rx="2" fill="rgba(255,255,255,.4)"/><rect x="15" y="14" width="6" height="16" rx="2" fill="rgba(255,255,255,.72)"/><rect x="24" y="7" width="6" height="23" rx="2" fill="#FF216F"/></svg>'],
+      ["blue", "Total trades", whole(acc.lifetime.trades), '<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="14" cy="18" r="8" fill="rgba(255,255,255,.4)"/><circle cx="22" cy="18" r="8" fill="rgba(255,255,255,.88)"/></svg>'],
+      ["green", "Total fees", money(acc.lifetime.fees), '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="9" y="6" width="18" height="24" rx="4" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="1.6"/><path d="M13 14h10M13 19h10M13 24h6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>']
+    ];
+    for (const spec of specs) {
+      const t = el("section", "tile " + spec[0]);
+      const head = el("div", "tile-top");
+      const ico = el("div", "tile-ico");
+      ico.innerHTML = spec[3];
+      head.append(el("div", "label", spec[1]), ico);
+      const foot = el("div", "tile-bot");
+      foot.append(el("div", "value", spec[2]), el("span", "chev", "\u203a"));
+      t.append(head, foot);
       tiles.append(t);
     }
     pane(tiles, "volume"); document.getElementById("content").append(tiles);
