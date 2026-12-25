@@ -157,7 +157,7 @@ function render(d) {
     const target = live && live.nextVolume > 0 ? Number(live.nextVolume) : step[0];
     const pct = target > 0 ? Math.max(0, Math.min(100, done / target * 100)) : 100;
     const top = el("div", "hero-top");
-    const sinceText = acc.lifetime.since ? "Checkpoint 4 \u2022 Since " + new Date(acc.lifetime.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "Checkpoint 4";
+    const sinceText = acc.lifetime.since ? "Volume \u2022 Since " + new Date(acc.lifetime.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "Volume";
     top.append(el("div", "since", sinceText));
     const vip = el("div", "vipchip");
     vip.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.2 21.2 8.8 17.7 20.2H6.3L2.8 8.8Z"/></svg>';
@@ -166,7 +166,7 @@ function render(d) {
     const fig = el("div", "hero-fig");
     fig.append(el("b", "", "$" + shortUsd(done)), el("span", "", "/ $" + shortUsd(target)));
     const pills = el("div", "hero-pills");
-    const leftEl = el("div", "leftpill", "Checkpoint 4");
+    const leftEl = el("div", "leftpill", acc.lifetime.since ? "Checkpoint 4 \u2022 Since " + new Date(acc.lifetime.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "Checkpoint 4");
     pills.append(leftEl);
     hero.append(top, fig, pills);
     const tiles = el("div", "tiles wide");
