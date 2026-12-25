@@ -49,7 +49,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .pctpill{position:relative;overflow:hidden;flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:50px;border-radius:999px;background:#fff;color:#16161a;font-size:15px;font-weight:600;padding-bottom:6px}
 .pctpill .bolt{width:15px;height:15px;color:#FF216F;flex:none}
 .pctpill .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:16px}
-.leftpill{display:flex;align-items:center;justify-content:center;height:30px;border-radius:999px;background:#1a1a20;color:#fff;border:1.5px solid rgba(255,255,255,.62);font-size:13px;font-weight:500;padding:0 16px;text-align:center}
+.leftpill{display:flex;align-items:center;justify-content:center;gap:8px;height:30px;border-radius:999px;background:#1a1a20;color:#fff;border:1.5px solid rgba(255,255,255,.62);font-size:13px;font-weight:500;padding:0 12px;white-space:nowrap}.vt{position:relative;width:78px;height:3px;border-radius:99px;background:#fff;flex:none}.vtfill{position:absolute;left:0;top:0;height:3px;width:0;border-radius:99px;background:#FF216F}.vtdot,.vthead{position:absolute;top:50%;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%)}.vtdot{left:0;background:#fff}.vthead{background:#FF216F}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .tile{min-height:125px;padding:16px 14px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;border:0;border-radius:28px}
 .tile.pink{background:#FF216F}
@@ -168,7 +168,16 @@ function render(d) {
     const fig = el("div", "hero-fig");
     fig.append(el("b", "", "$" + shortUsd(done)), el("span", "", "/ $" + shortUsd(target)));
     const pills = el("div", "hero-pills");
-    const leftEl = el("div", "leftpill", acc.lifetime.since ? "Checkpoint 4 \u2022 Since " + new Date(acc.lifetime.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "Checkpoint 4");
+    const leftEl = el("div", "leftpill");
+    const nowTier = live && live.tier != null ? live.tier : goal;
+    leftEl.append(el("span", "", "VIP " + nowTier));
+    const vt = el("span", "vt");
+    const vtfill = el("i", "vtfill");
+    vtfill.style.width = pct + "%";
+    const vthead = el("i", "vthead");
+    vthead.style.left = pct + "%";
+    vt.append(vtfill, el("i", "vtdot"), vthead);
+    leftEl.append(vt, el("span", "", "VIP " + goal));
     pills.append(leftEl);
     hero.append(top, fig, pills);
     const tiles = el("div", "tiles wide");
