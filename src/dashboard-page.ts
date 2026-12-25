@@ -40,7 +40,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .hero-top,.hero-fig,.hero-pills{position:relative}
 .hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .since{color:#fff;font-size:15px;font-weight:500}
-.vipchip{display:flex;align-items:center;gap:6px;background:#23232a;color:#fff;border-radius:999px;padding:7px 12px 7px 10px;font-size:14px;font-weight:600;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.vipchip{display:flex;align-items:center;gap:6px;background:#23232a;color:#fff;border-radius:999px;padding:7px 12px 7px 10px;font-size:15px;font-weight:600;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .vipchip svg{width:14px;height:14px;display:block;color:#FF216F;flex:none}
 .hero-fig{display:flex;align-items:baseline;gap:8px;margin-top:12px}
 .hero-fig b{font-size:20px;font-weight:600;letter-spacing:-.045em;line-height:1}
