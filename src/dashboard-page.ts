@@ -55,7 +55,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .tile.pink{background:#FF216F}
 .tile.ink{background:#12B5A0}
 .tile.blue{background:#2457E6}
-.tile.green{background:#187A48}
+.tile.green{background:#0A0A0A}
 .tile .label{color:rgba(255,255,255,.94);font-size:16px;font-weight:500}
 .tile-top,.tile-bot{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .tile-ico{width:34px;height:34px;display:grid;place-items:center;flex:none}
