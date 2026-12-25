@@ -51,7 +51,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .pctpill .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:16px}
 .leftpill{flex:1.15;display:flex;align-items:center;justify-content:center;height:50px;border-radius:999px;background:#1a1a20;color:#fff;border:1.5px solid rgba(255,255,255,.62);font-size:14px;font-weight:500;padding:0 10px;text-align:center}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.tile{min-height:148px;padding:16px 14px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;border:0;border-radius:28px}
+.tile{min-height:100px;padding:16px 14px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;border:0;border-radius:28px}
 .tile.pink{background:#FF216F}
 .tile.ink{background:#12B5A0}
 .tile.blue{background:#2457E6}
