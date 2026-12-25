@@ -34,7 +34,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .pill{font-size:11.5px;font-weight:500;border-radius:6px;padding:5px 11px;background:#F7F7F7;color:var(--muted);white-space:nowrap}
 .pill.on{background:#ecfdf5;color:#047857}
 .pill.ink{color:var(--text)}
-.hero{position:relative;overflow:hidden;background:#0F1117;color:#fff;padding:15px 16px 16px 15px;border-radius:28px;border-color:#0F1117;height:170px}
+.hero{position:relative;overflow:hidden;background:#0F1117;color:#fff;padding:15px 16px 15px 15px;border-radius:28px;border-color:#0F1117;height:170px;display:flex;flex-direction:column}
 .hero:before{content:"";position:absolute;right:-52px;top:-42px;width:220px;height:220px;background-image:radial-gradient(circle,#FF216F 1.35px,transparent 1.6px);background-size:13px 13px;-webkit-mask-image:radial-gradient(circle at 58% 46%,#000 18%,transparent 68%);mask-image:radial-gradient(circle at 58% 46%,#000 18%,transparent 68%);pointer-events:none}
 .hero:after{content:"";position:absolute;right:-28px;top:-20px;width:176px;height:176px;border-radius:50%;border:1px solid rgba(255,33,111,.35);pointer-events:none}
 .hero-top,.hero-fig,.hero-pills{position:relative}
@@ -45,7 +45,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .hero-fig{display:flex;align-items:baseline;gap:8px;margin-top:12px}
 .hero-fig b{font-size:25px;font-weight:600;letter-spacing:-.045em;line-height:1}
 .hero-fig span{color:#8e8e98;font-size:15px;font-weight:500}
-.hero-pills{display:flex;gap:10px;margin-top:16px}
+.hero-pills{display:flex;gap:10px;margin-top:auto}
 .pctpill{position:relative;overflow:hidden;flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:50px;border-radius:999px;background:#fff;color:#16161a;font-size:15px;font-weight:600;padding-bottom:6px}
 .pctpill .bolt{width:15px;height:15px;color:#FF216F;flex:none}
 .pctpill .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:16px}
