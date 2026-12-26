@@ -166,7 +166,7 @@ function render(d) {
     vip.append(el("span", "", "VIP " + (live && live.tier != null ? live.tier : goal)));
     top.append(vip);
     const fig = el("div", "hero-fig");
-    fig.append(el("b", "", "$" + shortUsd(done)), el("span", "", "/ $" + shortUsd(target)));
+    fig.append(el("b", "", "$" + compact(done >= 1e6 ? Math.floor(done / 1e5) * 1e5 : done)), el("span", "", "/ $" + shortUsd(target)));
     const pills = el("div", "hero-pills");
     const leftEl = el("div", "leftpill");
     const nowTier = live && live.tier != null ? live.tier : goal;
