@@ -1,6 +1,7 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
 import { num } from "./format.js";
 import { kv } from "./trader.js";
+import { baseline, jobVolume, last30Lines, shown, type Baseline } from "./stats.js";
 
 /**
  * Maker-mode volume trader: quotes post-only limit orders at the best bid/ask (so fills pay the lower maker fee),
@@ -27,9 +28,8 @@ export type MakerJob = {
   canceled?: number;
   /** Consecutive buys skipped because the freed USDT had not shown up yet. */
   lowFunds?: number;
-  startUsdt?: number;
-  cost: number;
-  proceeds: number;
+  /** Polyester volume already on the account when the job started. */
+  base?: Baseline;
   startedAt: string;
   milestones?: number;
   errors?: number;
@@ -187,12 +187,10 @@ function applyFill(job: MakerJob, pair: Pair, side: "BUY" | "SELL", order: Order
   job.fills += 1;
   if (side === "BUY") {
     job.holdScaled = (BigInt(job.holdScaled) + cum).toString();
-    job.cost += usd;
     job.phase = "SELL";
     job.sellTries = 0;
   } else {
     job.holdScaled = (BigInt(job.holdScaled) - cum).toString();
-    job.proceeds += usd;
   }
   return usd;
 }
@@ -222,15 +220,11 @@ export async function makerSummary(job: MakerJob): Promise<string> {
   const lines = [
     ...(completed ? ["✅ Limit Order Completed", "", "📋 Trading Summary"] : ["🔴 Limit Order Stopped", "", "📋 Trading Summary"]),
     "",
-    `📊 Volume: ${num(job.done)}`,
+    `📊 Volume: ${shown(await jobVolume(job.base, job.done))}`,
     `✅ Filled Orders: ${num(job.fills)}`,
     `⚠️ Canceled Orders: ${num(job.canceled ?? job.requotes)}`
   ];
-  if (end !== undefined && job.startUsdt !== undefined) {
-    // Fees = price result minus the change in USDT: start + (proceeds - cost) - end.
-    const fees = Math.max(0, job.startUsdt + (job.proceeds - job.cost) - end);
-    lines.push(`💵 Fees: $${num(fees)}`);
-  }
+  lines.push(...await last30Lines());
   lines.push(`⏳ Time: ${minsSince(job.startedAt)}m`);
   if (end !== undefined) lines.push(`💰 Balance: $${num(end)}`);
   if (holding) lines.push("Still holding some token (check /balance).");
@@ -239,26 +233,16 @@ export async function makerSummary(job: MakerJob): Promise<string> {
   return lines.join("\n");
 }
 
-/** Running fee estimate: start USDT + (proceeds - cost) - current USDT. Undefined if the balance is unavailable. */
-async function runningFees(job: MakerJob): Promise<number | undefined> {
-  if (job.startUsdt === undefined) return undefined;
-  try {
-    const nowUsdt = await usdtAvailable();
-    return Math.max(0, job.startUsdt + (job.proceeds - job.cost) - nowUsdt);
-  } catch { return undefined; }
-}
-
 export async function makerStatus(job: MakerJob | null): Promise<string> {
   if (!job) return "No maker job has run yet.";
   const lines = [
     `${job.active ? "🟢 Limit Order Running" : "🔴 Limit Order Stopped"}`,
     "",
-    `📊 Volume: ${num(job.done)} / ${num(job.target)}`,
+    `📊 Volume: ${shown(await jobVolume(job.base, job.done))} / ${num(job.target)}`,
     `✅ Filled Orders: ${num(job.fills)}`,
     `⚠️ Canceled Orders: ${num(job.canceled ?? job.requotes)}`
   ];
-  const fees = await runningFees(job);
-  if (fees !== undefined) lines.push(`💵 Fees: $${num(fees)}`);
+  lines.push(...await last30Lines());
   lines.push(`⏳ Time: ${minsSince(job.startedAt)}m`);
   if (job.note) lines.push(`Note: ${job.note}`);
   return lines.join("\n");
@@ -428,9 +412,7 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
     const reached = Math.floor(job.fills / 25);
     if (job.active && reached > (job.milestones ?? 0) && job.done < job.target) {
       job.milestones = reached;
-      const fees = await runningFees(job);
-      const feeLine = fees === undefined ? "" : `\n💵 Fees: $${num(fees)}`;
-      await notify(`🚨 Volume Update\n\n📊 Volume: ${num(job.done)}\n✅ Filled Orders: ${num(reached * 25)}${feeLine}\n⏳ Time: ${minsSince(job.startedAt)}m`);
+      await notify(`🚨 Volume Update\n\n📊 Volume: ${shown(await jobVolume(job.base, job.done))}\n✅ Filled Orders: ${num(reached * 25)}\n${(await last30Lines()).join("\n")}\n⏳ Time: ${minsSince(job.startedAt)}m`);
     }
     await persist(job);
   }
@@ -468,8 +450,8 @@ export async function startMakerJob(target: number, symbol: string | "AUTO", ord
   }
   const job: MakerJob = {
     active: true, symbol: first.symbol, auto, lastSymbol: undefined, target, done: 0, fills: 0, orderUsd, phase: "BUY", holdScaled: "0",
-    sellTries: 0, requotes: 0, fallbackSells: 0, cost: 0, proceeds: 0, startedAt: new Date().toISOString(), milestones: 0,
-    startUsdt: await usdtAvailable().catch(() => undefined)
+    sellTries: 0, requotes: 0, fallbackSells: 0, startedAt: new Date().toISOString(), milestones: 0,
+    base: await baseline()
   };
   await saveMakerJob(job);
   return job;

@@ -17,7 +17,7 @@ A private Telegram bot that trades on a Polyester **Testnet** account through th
 
 ### 2. Polyester API key
 1. In the Polyester testnet app create an **API key** (Main Account key).
-2. Enable only what the bot needs: read balances, swap, place and cancel orders, read VIP status and statistics, claim the daily reward and convert dust. Do not enable withdrawals.
+2. Enable only what the bot needs: read balances, swap, place and cancel orders, read VIP status, read PnL/statistics (volume and fees), claim the daily reward and convert dust. Do not enable withdrawals.
 3. Copy the key ID and the private key. The private key is shown once.
 
 ### 3. GitHub

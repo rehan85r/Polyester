@@ -2,10 +2,11 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
-import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, sellHolding, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
+import { kv, setHardDeadline, assetMeta, jobSummary, decToBig, floorToScale, loadJob, runChunk, sellHolding, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
 import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, sellOnStop, parseAmount, startMakerJob, livePrice } from "../src/maker.js";
 import { parseIntent, type Intent, isSwapAll } from "../src/nl.js";
 import { toTelegramHtml, num, qty } from "../src/format.js";
+import { baseline, jobVolume, last30Lines, shown } from "../src/stats.js";
 import { convertDust } from "../src/dust.js";
 import { runAgent, type Action, type Readers } from "../src/ai.js";
 
@@ -207,9 +208,9 @@ async function claimText(): Promise<string> {
   }
 }
 
-function statusText(job: Job | null): string {
+async function statusText(job: Job | null): Promise<string> {
   if (!job) return "No job has run yet.";
-  return `${job.active ? "🟢 Running" : "🔴 Stopped"}\nVolume: ${num(job.doneVolume)} / ${num(job.targetVolume)}\nSwaps: ${num(job.legs)}\nUSDT floor: ${num(job.minUsdt)}\nPairs: ${job.mode === "sol" ? "SOL/USDT" : "all"}${job.holding ? `\nHolding: ${qty(job.holding.amount)} ${job.holding.symbol}` : ""}${job.note ? `\nNote: ${job.note}` : ""}`;
+  return `${job.active ? "🟢 Running" : "🔴 Stopped"}\nVolume: ${shown(await jobVolume(job.base, job.doneVolume))} / ${num(job.targetVolume)}\nSwaps: ${num(job.legs)}\n${(await last30Lines()).join("\n")}\nUSDT floor: ${num(job.minUsdt)}\nPairs: ${job.mode === "sol" ? "SOL/USDT" : "all"}${job.holding ? `\nHolding: ${qty(job.holding.amount)} ${job.holding.symbol}` : ""}${job.note ? `\nNote: ${job.note}` : ""}`;
 }
 
 async function runSwap(amount: number | "all", from: string, to: string): Promise<void> {
@@ -377,7 +378,7 @@ async function command(text: string, host: string): Promise<void> {
     if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(minUsdt) || minUsdt < 0) {
       return send("Use: /market 3000000 [min_usdt_floor]");
     }
-    await saveJob({ active: true, targetVolume: target, doneVolume: 0, legs: 0, minUsdt, mode, startedAt: new Date().toISOString(), startUsdt: toNumber(await balanceOf("USDT")) });
+    await saveJob({ active: true, targetVolume: target, doneVolume: 0, legs: 0, minUsdt, mode, startedAt: new Date().toISOString(), base: await baseline() });
     await markChaining();
     await send(`▶️ Market Order Start
 
@@ -407,7 +408,7 @@ async function command(text: string, host: string): Promise<void> {
     if (mj?.active) return send(await makerStatus(mj));
     const sj = await loadJob();
     if (!sj?.active) return send("🤖 Bot Not Running");
-    return send(statusText(sj));
+    return send(await statusText(sj));
   }
   if (name === "/balance") return send(await balanceText());
   if (name === "/dashboard") return openDashboard(host);

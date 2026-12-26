@@ -1,6 +1,7 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
 import { loadJob } from "./trader.js";
 import { livePrice, loadMakerJob } from "./maker.js";
+import { jobVolume } from "./stats.js";
 
 type Stats = { volumeUsd?: string; feesUsd?: string; tradeCount?: string; windowStart?: string };
 const DAY = 86_400_000;
@@ -57,10 +58,10 @@ async function totalUsd(rows: Awaited<ReturnType<typeof balances>>) {
 async function bot() {
   const [maker, market] = await Promise.all([loadMakerJob(), loadJob()]);
   if (maker?.active) {
-    return { job: { type: "Limit", done: maker.done, target: maker.target, fills: maker.fills, canceled: maker.canceled ?? maker.requotes, startedAt: maker.startedAt } };
+    return { job: { type: "Limit", done: await jobVolume(maker.base, maker.done), target: maker.target, fills: maker.fills, canceled: maker.canceled ?? maker.requotes, startedAt: maker.startedAt } };
   }
   if (market?.active) {
-    return { job: { type: "Market", done: market.doneVolume, target: market.targetVolume, fills: market.legs, startedAt: market.startedAt } };
+    return { job: { type: "Market", done: await jobVolume(market.base, market.doneVolume), target: market.targetVolume, fills: market.legs, startedAt: market.startedAt } };
   }
   return { job: null };
 }
