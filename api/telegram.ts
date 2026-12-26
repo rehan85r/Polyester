@@ -375,7 +375,7 @@ async function command(text: string, host: string): Promise<void> {
     if (lv) return command(`/limit ${lv[1].replace(/\s+/g, "")} auto all`, host);
     const mv = /^\s*market\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
     if (mv) return command(`/market ${mv[1].replace(/\s+/g, "")}`, host);
-    if (/^\s*(?:vip\s+status|update)\s*$/i.test(text)) return command("/update", host);
+    if (/^\s*(?:vip|status|update)\s*$/i.test(text)) return command("/update", host);
     const exact = EXACT.exec(text);
     if (exact) return command(`/${exact[1].toLowerCase()}`, host);
     const symbols = Object.keys(await assetMeta());
@@ -458,7 +458,7 @@ async function command(text: string, host: string): Promise<void> {
     if ((await loadMakerJob())?.active || (await loadJob())?.active) return send("A volume job is running. Send /stop first, then convert dust.");
     return send(await convertDust());
   }
-  if (name === "/update") return send(await accountText());
+  if (name === "/update" || name === "/vip" || name === "/status") return send(await accountText());
   if (name === "/claim") {
     return send(await claimText());
   }
