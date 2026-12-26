@@ -204,14 +204,14 @@ async function accountText(): Promise<string> {
     ]);
     const next = vip.nextTierThresholds;
     return [
-      "Polyester Account 👤",
+      "👤 Polyester Account",
       "",
-      `Balance: $${num(held.total)}`,
-      `Volume: $${num(vip.settledVolume30dUsd ?? 0)}`,
-      `Current Tier: VIP${vip.tier ?? 0}`,
-      ...(next?.volumeThresholdUsd ? [`Next Tier: VIP${next.tier} ${vipUsd(Number(next.volumeThresholdUsd))}`] : []),
-      `Trades: ${num(stats.tradeCount ?? 0)}`,
-      `Fees: $${num(0 - Number(stats.realizedPnlUsd ?? 0))}`
+      `💰 Balance: $${num(held.total)}`,
+      `📊 Volume: $${num(vip.settledVolume30dUsd ?? 0)}`,
+      `👑 Current Tier: VIP${vip.tier ?? 0}`,
+      ...(next?.volumeThresholdUsd ? [`🎯 Next Tier: VIP${next.tier} ${vipUsd(Number(next.volumeThresholdUsd))}`] : []),
+      `🔃 Trades: ${num(stats.tradeCount ?? 0)}`,
+      `💵 Fees: $${num(0 - Number(stats.realizedPnlUsd ?? 0))}`
     ].join("\n");
   } catch (error) {
     return `⚠️ Account update failed: ${error instanceof Error ? error.message.slice(0, 200) : error}`;
@@ -375,7 +375,7 @@ async function command(text: string, host: string): Promise<void> {
     if (lv) return command(`/limit ${lv[1].replace(/\s+/g, "")} auto all`, host);
     const mv = /^\s*market\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
     if (mv) return command(`/market ${mv[1].replace(/\s+/g, "")}`, host);
-    if (/^\s*(?:vip|status|update)\s*$/i.test(text)) return command("/update", host);
+    if (/^\s*(?:vip(?:\s+status)?|status|update)\s*$/i.test(text)) return command("/update", host);
     const exact = EXACT.exec(text);
     if (exact) return command(`/${exact[1].toLowerCase()}`, host);
     const symbols = Object.keys(await assetMeta());
