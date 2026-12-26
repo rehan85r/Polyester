@@ -1,5 +1,5 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
-import { loadJob, totalVolume } from "./trader.js";
+import { loadJob } from "./trader.js";
 import { livePrice, loadMakerJob } from "./maker.js";
 
 type Stats = { volumeUsd?: string; feesUsd?: string; tradeCount?: string; windowStart?: string };
@@ -55,14 +55,14 @@ async function totalUsd(rows: Awaited<ReturnType<typeof balances>>) {
 }
 
 async function bot() {
-  const [maker, market, lifetime] = await Promise.all([loadMakerJob(), loadJob(), totalVolume()]);
+  const [maker, market] = await Promise.all([loadMakerJob(), loadJob()]);
   if (maker?.active) {
-    return { lifetime: lifetime + maker.done, job: { type: "Limit", done: maker.done, target: maker.target, fills: maker.fills, canceled: maker.canceled ?? maker.requotes, startedAt: maker.startedAt } };
+    return { job: { type: "Limit", done: maker.done, target: maker.target, fills: maker.fills, canceled: maker.canceled ?? maker.requotes, startedAt: maker.startedAt } };
   }
   if (market?.active) {
-    return { lifetime, job: { type: "Market", done: market.doneVolume, target: market.targetVolume, fills: market.legs, startedAt: market.startedAt } };
+    return { job: { type: "Market", done: market.doneVolume, target: market.targetVolume, fills: market.legs, startedAt: market.startedAt } };
   }
-  return { lifetime, job: null };
+  return { job: null };
 }
 
 /** Everything the dashboard shows. A section that fails is null so the rest still loads. Read-only. */

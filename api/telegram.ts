@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { waitUntil } from "@vercel/functions";
 import { getPolyesterBalances, polyesterConnectRpc } from "../src/polyester-auth.js";
-import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, sellHolding, addTotalVolume, totalVolume, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
+import { kv, setHardDeadline, assetMeta, balanceOf, jobSummary, decToBig, floorToScale, loadJob, runChunk, sellHolding, saveJob, swapOnce, toNumber, type Job } from "../src/trader.js";
 import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, sellOnStop, parseAmount, startMakerJob, livePrice } from "../src/maker.js";
 import { parseIntent, type Intent, isSwapAll } from "../src/nl.js";
 import { toTelegramHtml, num, qty } from "../src/format.js";
@@ -108,7 +108,6 @@ async function endJobs(reason: string): Promise<void> {
     const ended = { ...mj, active: false, note: reason };
     await saveMakerJob(ended);
     await sellOnStop(ended);
-    await addTotalVolume(ended.done).catch(() => undefined);
     await saveMakerJob(ended);
     await send(await makerSummary(ended));
   }
@@ -295,10 +294,10 @@ const readers: Readers = {
   },
   get_bot_status: async () => {
     const mj = await loadMakerJob();
-    if (mj?.active) return makerStatus(mj, await totalVolume());
+    if (mj?.active) return makerStatus(mj);
     const job = await loadJob();
     if (job?.active) return statusText(job);
-    return `No job is running. Volume made by this bot only (not the whole account): ${num(await totalVolume())} USD.`;
+    return "No job is running.";
   },
   get_price: async (args) => {
     const asset = String(args.asset ?? "").toUpperCase();
@@ -405,10 +404,10 @@ async function command(text: string, host: string): Promise<void> {
   }
   if (name === "/status") {
     const mj = await loadMakerJob();
-    if (mj?.active) return send(await makerStatus(mj, await totalVolume()));
+    if (mj?.active) return send(await makerStatus(mj));
     const sj = await loadJob();
     if (!sj?.active) return send("🤖 Bot Not Running");
-    return send(`${statusText(sj)}\n\nBot lifetime volume (all jobs): ${num(await totalVolume())}`);
+    return send(statusText(sj));
   }
   if (name === "/balance") return send(await balanceText());
   if (name === "/dashboard") return openDashboard(host);

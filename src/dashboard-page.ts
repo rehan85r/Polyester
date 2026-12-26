@@ -215,11 +215,12 @@ function render(d) {
     const pill = el("div", j ? "agent-pill on" : "agent-pill");
     pill.append(el("i"), el("span", "", j ? "Running" : "Idle"));
     top.append(ico, copy, pill);
-    const vol = el("div", "agent-vol");
-    // While a job runs this line shows its progress; otherwise the bot's lifetime volume.
-    if (j) vol.append(el("span", "", j.type + " Order"), el("b", "", money(j.done) + " / " + whole(j.target)));
-    else vol.append(el("span", "", "Lifetime volume"), el("b", "", money(d.bot.lifetime)));
-    bot.append(top, el("div", "agent-line"), vol);
+    bot.append(top);
+    if (j) {
+      const vol = el("div", "agent-vol");
+      vol.append(el("span", "", j.type + " Order"), el("b", "", money(j.done) + " / " + whole(j.target)));
+      bot.append(el("div", "agent-line"), vol);
+    }
     const days = (d.daily || []).slice(-7);
     if (days.length) {
       const bars = el("div", "agent-bars");

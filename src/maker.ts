@@ -1,6 +1,6 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
 import { num } from "./format.js";
-import { kv, addTotalVolume } from "./trader.js";
+import { kv } from "./trader.js";
 
 /**
  * Maker-mode volume trader: quotes post-only limit orders at the best bid/ask (so fills pay the lower maker fee),
@@ -248,7 +248,7 @@ async function runningFees(job: MakerJob): Promise<number | undefined> {
   } catch { return undefined; }
 }
 
-export async function makerStatus(job: MakerJob | null, lifetime?: number): Promise<string> {
+export async function makerStatus(job: MakerJob | null): Promise<string> {
   if (!job) return "No maker job has run yet.";
   const lines = [
     `${job.active ? "🟢 Limit Order Running" : "🔴 Limit Order Stopped"}`,
@@ -260,8 +260,6 @@ export async function makerStatus(job: MakerJob | null, lifetime?: number): Prom
   const fees = await runningFees(job);
   if (fees !== undefined) lines.push(`💵 Fees: $${num(fees)}`);
   lines.push(`⏳ Time: ${minsSince(job.startedAt)}m`);
-  // A limit job is added to the stored total when it ends, so a running one is counted here.
-  if (lifetime !== undefined) lines.push(`🤖 Bot Lifetime Volume: $${num(lifetime + (job.active ? job.done : 0))}`);
   if (job.note) lines.push(`Note: ${job.note}`);
   return lines.join("\n");
 }
@@ -445,7 +443,6 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
   if (!job.active) {
     await persist(job); // picks up a /stop that arrived, including its note
     if (job.note !== "target reached") await sellOnStop(job);
-    await addTotalVolume(job.done).catch(() => undefined);
     await persist(job);
     await notify(await makerSummary(job));
   } else {
