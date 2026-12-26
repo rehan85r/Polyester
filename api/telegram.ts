@@ -289,7 +289,7 @@ const readers: Readers = {
     const windows = { today: "TODAY", last_7_days: "DAYS_7", last_30_days: "DAYS_30", lifetime: "LIFETIME" };
     const rows = await Promise.all(Object.entries(windows).map(async ([label, window]) => {
       const r = await polyesterConnectRpc<Record<string, unknown>>("pnl.v1.ProfitAndLossService/GetTradingStatistics", { window: `PROFIT_AND_LOSS_WINDOW_${window}` });
-      return `${label}: volume_usd ${num(String(r.volumeUsd ?? 0))}, trades ${num(String(r.tradeCount ?? 0))}, fees_usd ${num(String(r.feesUsd ?? 0))}, since ${r.windowStart ?? "unknown"}`;
+      return `${label}: volume_usd ${num(String(r.volumeUsd ?? 0))}, trades ${num(String(r.tradeCount ?? 0))}, fees_usd ${num(0 - Number(r.realizedPnlUsd ?? 0))}, since ${r.windowStart ?? "unknown"}`;
     }));
     return rows.join("\n");
   },
