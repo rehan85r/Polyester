@@ -47,7 +47,7 @@ const TOOLS = [
   tool("get_balances", "Current Polyester balances."),
   tool("get_vip_status", "VIP tier, the account's 30-day volume as used for VIP, average portfolio and next tier requirement."),
   tool("get_account_volume", "The user's ACCOUNT trading volume, trade count and fees for today, 7 days, 30 days and lifetime. Use this for any question about their volume, trades or fees."),
-  tool("get_bot_status", "Whether a volume job is running, its progress, and the volume made by THIS BOT only (not the whole account)."),
+  tool("get_bot_status", "Whether the bot is running a volume job, and its progress."),
   tool("get_price", "Live best bid and ask of an asset against USDT.", { asset: { type: "string" } }, ["asset"]),
   tool("start_limit_volume", "Start a volume job with post-only limit orders.", { target_usd: { type: "number" } }, ["target_usd"]),
   tool("start_market_volume", "Start a volume job with market swaps.", { target_usd: { type: "number" }, sol_only: { type: "boolean" } }, ["target_usd"]),
