@@ -7,7 +7,7 @@ A private Telegram bot that trades on a Polyester **Testnet** account through th
 - `limit volume 500k` or `/limit 500k` runs a volume job with post-only limit orders
 - `market volume 500k` or `/market 500k` runs a volume job with market swaps
 - `swap 1k USDT to BTC`, `swap all to USDT` (also plain chat; runs at once, without confirmation)
-- `/stop`, `/bot`, `/balance`, `/claim`, `/vip`, `/dust`, `/swapall`
+- `/stop`, `/bot`, `/balance`, `/claim`, `/update`, `/dust`, `/swapall`
 
 ## Setup guide (about 15 minutes)
 
@@ -38,7 +38,7 @@ Choose a webhook secret made only of letters, digits, `_` or `-`. Put it in `TEL
 You should see `"Webhook was set"`.
 
 ### 7. Test
-Open your bot in Telegram and send `/balance`, then `/vip`. If `/balance` answers, everything is connected.
+Open your bot in Telegram and send `/balance`, then `/update`. If `/balance` answers, everything is connected.
 
 ## Environment variables (Vercel)
 
