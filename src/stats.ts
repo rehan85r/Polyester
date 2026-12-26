@@ -47,8 +47,3 @@ export async function jobFees(base: Baseline | undefined): Promise<number | null
 }
 
 export const shown = (value: number | null) => (value === null ? "—" : num(value));
-
-export async function last30Lines(): Promise<string[]> {
-  const stats = await read({ window: "PROFIT_AND_LOSS_WINDOW_DAYS_30" });
-  return [`📅 30D Volume: ${shown(stats ? stats.volume : null)}`, `💵 Fees: ${stats ? `$${num(stats.fees)}` : "—"}`];
-}

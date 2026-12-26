@@ -1,7 +1,7 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
 import { num } from "./format.js";
 import { kv } from "./trader.js";
-import { baseline, jobFees, jobVolume, last30Lines, shown, type Baseline } from "./stats.js";
+import { baseline, jobFees, jobVolume, shown, type Baseline } from "./stats.js";
 
 /**
  * Maker-mode volume trader: quotes post-only limit orders at the best bid/ask (so fills pay the lower maker fee),
@@ -250,7 +250,8 @@ export async function makerStatus(job: MakerJob | null): Promise<string> {
     `✅ Filled Orders: ${num(job.fills)}`,
     `⚠️ Canceled Orders: ${num(job.canceled ?? job.requotes)}`
   ];
-  lines.push(...await last30Lines());
+  const fees = await jobFees(job.base);
+  lines.push(`💵 Fees: ${fees === null ? "—" : `$${num(fees)}`}`);
   lines.push(`⏳ Time: ${minsSince(job.startedAt)}m`);
   if (job.note) lines.push(`Note: ${job.note}`);
   return lines.join("\n");
