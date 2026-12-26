@@ -1,5 +1,6 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
 import { num, qty } from "./format.js";
+import { jobVolume, last30Lines, shown, type Baseline } from "./stats.js";
 
 /** SOL/USDT round-trip volume trader. State lives in an Upstash/Vercel KV store so a job survives across serverless invocations. */
 const E18 = 10n ** 18n;
@@ -19,8 +20,9 @@ export type Job = {
   holding?: { symbol: string; amount: string };
   cursor?: number;
   skip?: string[];
-  /** USDT balance when the job started, and how many swaps did not fill. */
-  startUsdt?: number;
+  /** Polyester volume already on the account when the job started. */
+  base?: Baseline;
+  /** How many swaps did not fill. */
   unfilled?: number;
   /** Progress notifications already sent (0-3 for 25%, 50%, 75%). */
   milestones?: number;
@@ -171,17 +173,16 @@ export async function jobSummary(job: Job): Promise<string> {
   const lines = [
     "📋 Market Order Summary",
     "",
-    `📊 Volume: ${num(job.doneVolume)}`,
+    `📊 Volume: ${shown(await jobVolume(job.base, job.doneVolume))}`,
     `🔃 Swap: ${num(job.legs)}`,
     `⏳ Time: ${elapsed(job)}`
   ];
-  if (job.startUsdt !== undefined && !job.holding) {
+  lines.push(...await last30Lines());
+  if (!job.holding) {
     try {
-      const now = toNumber(await balanceOf("USDT"));
-      lines.push(`💵 Fees: $${num(Math.max(0, job.startUsdt - now))}`);
-      lines.push(`💰 Balance: $${num(now)}`);
+      lines.push(`💰 Balance: $${num(toNumber(await balanceOf("USDT")))}`);
     } catch { /* balance unavailable */ }
-  } else if (job.holding) {
+  } else {
     lines.push(`Still holding: ${qty(job.holding.amount)} ${job.holding.symbol}`);
   }
   return lines.join("\n");
@@ -238,7 +239,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
       job.active = false;
       job.note = "target reached";
       await persistJob(job);
-      await notify(`✅ Completed: Volume ${num(job.doneVolume)}`);
+      await notify(`✅ Completed: Volume ${shown(await jobVolume(job.base, job.doneVolume))}`);
       await notify(await jobSummary(job));
       return job;
     }
@@ -275,7 +276,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
           job.active = false;
           job.note = "balance floor reached";
           await persistJob(job);
-          await notify(`⛔ Stopped: USDT ${num(usdtAfter)} (floor ${num(job.minUsdt)}). Volume ${num(job.doneVolume)}`);
+          await notify(`⛔ Stopped: USDT ${num(usdtAfter)} (floor ${num(job.minUsdt)}). Volume ${shown(await jobVolume(job.base, job.doneVolume))}`);
           await notify(await jobSummary(job));
           return job;
         }
@@ -319,7 +320,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
       if (reached > (job.milestones ?? 0) && job.doneVolume < job.targetVolume) {
         job.milestones = reached;
         await persistJob(job);
-        await notify(`🚨 Volume Update\n\n📊 Volume: ${num(job.doneVolume)}\n🔃 Swap: ${num(reached * 25)}\n⏳ Time: ${elapsed(job)}`);
+        await notify(`🚨 Volume Update\n\n📊 Volume: ${shown(await jobVolume(job.base, job.doneVolume))}\n🔃 Swap: ${num(reached * 25)}\n⏳ Time: ${elapsed(job)}\n${(await last30Lines()).join("\n")}`);
       }
     } catch (error) {
       job.active = false;
@@ -327,7 +328,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
       await persistJob(job);
       await sellHolding(job);
       await persistJob(job);
-      await notify(`⚠️ Error, bot stopped: ${job.note}\nVolume ${num(job.doneVolume)} (${num(job.legs)} swaps)${job.holding ? `\nHolding: ${qty(job.holding.amount)} ${job.holding.symbol}` : ""}`);
+      await notify(`⚠️ Error, bot stopped: ${job.note}\nVolume ${shown(await jobVolume(job.base, job.doneVolume))} (${num(job.legs)} swaps)${job.holding ? `\nHolding: ${qty(job.holding.amount)} ${job.holding.symbol}` : ""}`);
       await notify(await jobSummary(job));
       return job;
     }
