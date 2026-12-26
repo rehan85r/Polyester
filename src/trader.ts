@@ -1,6 +1,6 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
 import { num, qty } from "./format.js";
-import { jobVolume, last30Lines, shown, type Baseline } from "./stats.js";
+import { jobFees, jobVolume, shown, type Baseline } from "./stats.js";
 
 /** SOL/USDT round-trip volume trader. State lives in an Upstash/Vercel KV store so a job survives across serverless invocations. */
 const E18 = 10n ** 18n;
@@ -184,7 +184,8 @@ export async function jobSummary(job: Job): Promise<string> {
     `🔃 Swap: ${num(job.legs)}`,
     `⏳ Time: ${elapsed(job)}`
   ];
-  lines.push(...await last30Lines());
+  const fees = await jobFees(job.base);
+  lines.push(`💵 Fees: ${fees === null ? "—" : `$${num(fees)}`}`);
   if (!job.holding) {
     try {
       lines.push(`💰 Balance: $${num(toNumber(await balanceOf("USDT")))}`);
