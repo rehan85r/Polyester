@@ -174,7 +174,8 @@ function vipUsd(value: number): string {
   return `$${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(Math.floor(value / step) * step)}`;
 }
 
-async function balanceText(): Promise<string> {
+/** Every held token with its USD value (null when it has no price), and the total of the priced ones. */
+async function portfolio() {
   const rows = (await getPolyesterBalances()).filter((row) => Number(row.available) >= 1e-6);
   const priced = await Promise.all(rows.map(async (row) => {
     const amount = Number(row.available);
@@ -183,11 +184,38 @@ async function balanceText(): Promise<string> {
     const usd = stable ? amount : price ? amount * (price.bid + price.ask) / 2 : null;
     return { symbol: row.symbol, available: row.available, usd };
   }));
-  if (!priced.length) return "💰 Balance: $0";
   priced.sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0));
-  const total = priced.reduce((sum, row) => sum + (row.usd ?? 0), 0);
+  return { priced, total: priced.reduce((sum, row) => sum + (row.usd ?? 0), 0) };
+}
+
+async function balanceText(): Promise<string> {
+  const { priced, total } = await portfolio();
+  if (!priced.length) return "💰 Balance: $0";
   const lines = priced.map((row) => `${row.symbol}: ${qty(row.available)} • ${row.usd === null ? "price not available" : usdShort(row.usd)}`);
   return [`💰 Balance: ${usdShort(total)}`, "", ...lines].join("\n");
+}
+
+async function accountText(): Promise<string> {
+  try {
+    const [held, vip, stats] = await Promise.all([
+      portfolio(),
+      polyesterConnectRpc<{ tier?: number; settledVolume30dUsd?: string; nextTierThresholds?: { tier?: number; volumeThresholdUsd?: string } }>("vip.v1.VIPService/GetVIPStatus", {}),
+      polyesterConnectRpc<{ tradeCount?: string; realizedPnlUsd?: string }>("pnl.v1.ProfitAndLossService/GetTradingStatistics", { window: "PROFIT_AND_LOSS_WINDOW_DAYS_30" })
+    ]);
+    const next = vip.nextTierThresholds;
+    return [
+      "Polyester Account 👤",
+      "",
+      `Balance: $${num(held.total)}`,
+      `Volume: $${num(vip.settledVolume30dUsd ?? 0)}`,
+      `Current Tier: VIP${vip.tier ?? 0}`,
+      ...(next?.volumeThresholdUsd ? [`Next Tier: VIP${next.tier} ${vipUsd(Number(next.volumeThresholdUsd))}`] : []),
+      `Trades: ${num(stats.tradeCount ?? 0)}`,
+      `Fees: $${num(0 - Number(stats.realizedPnlUsd ?? 0))}`
+    ].join("\n");
+  } catch (error) {
+    return `⚠️ Account update failed: ${error instanceof Error ? error.message.slice(0, 200) : error}`;
+  }
 }
 
 /** Claims today's reward. Retrying returns the same claim, so an older claim time means it was already claimed. */
@@ -327,13 +355,14 @@ async function perform(action: Action, host: string): Promise<void> {
 }
 
 /** Short exact commands, handled without the AI. Everything else goes to the agent. */
-const EXACT = /^\s*(stop|bot|balance|claim|vip|dust|dashboard)\s*$/i;
+const EXACT = /^\s*(stop|bot|balance|claim|dust|dashboard)\s*$/i;
 
 /** Rule-based handling, used when there is no AI key or the AI call fails. */
 async function byRules(intent: Intent, host: string): Promise<boolean> {
   if (intent.kind === "swap") await runSwap(intent.amount, intent.from, intent.to);
   else if (intent.kind === "volume") await command(`/market ${intent.target}`, host);
-  else if (intent.kind === "stop" || intent.kind === "balance" || intent.kind === "claim" || intent.kind === "vip" || intent.kind === "dust" || intent.kind === "swapall") await command(`/${intent.kind}`, host);
+  else if (intent.kind === "stop" || intent.kind === "balance" || intent.kind === "claim" || intent.kind === "dust" || intent.kind === "swapall") await command(`/${intent.kind}`, host);
+  else if (intent.kind === "vip") await command("/update", host);
   else return false;
   return true;
 }
@@ -346,6 +375,7 @@ async function command(text: string, host: string): Promise<void> {
     if (lv) return command(`/limit ${lv[1].replace(/\s+/g, "")} auto all`, host);
     const mv = /^\s*market\s+(?:volume|vol)\s+([\d.,]+\s*[kKmM]?)\s*$/i.exec(text);
     if (mv) return command(`/market ${mv[1].replace(/\s+/g, "")}`, host);
+    if (/^\s*(?:vip\s+status|update)\s*$/i.test(text)) return command("/update", host);
     const exact = EXACT.exec(text);
     if (exact) return command(`/${exact[1].toLowerCase()}`, host);
     const symbols = Object.keys(await assetMeta());
@@ -360,7 +390,7 @@ async function command(text: string, host: string): Promise<void> {
     }
     if (await byRules(parseIntent(text, symbols), host)) return;
     if (failure) return send(`⚠️ AI error: ${failure}`);
-    return send("I did not understand. Try:\n• swap 1k USDT to BTC\n• market volume 1M\n• stop / bot / balance / claim / vip");
+    return send("I did not understand. Try:\n• swap 1k USDT to BTC\n• market volume 1M\n• stop / bot / balance / claim / update");
   }
   const [raw, ...args] = text.trim().split(/\s+/);
   const name = raw.split("@")[0].toLowerCase();
@@ -428,22 +458,11 @@ async function command(text: string, host: string): Promise<void> {
     if ((await loadMakerJob())?.active || (await loadJob())?.active) return send("A volume job is running. Send /stop first, then convert dust.");
     return send(await convertDust());
   }
-  if (name === "/vip") {
-    try {
-      const r = await polyesterConnectRpc<Record<string, unknown>>("vip.v1.VIPService/GetVIPStatus", {});
-      const toNum = (v: unknown) => Number(v ?? 0);
-      const next = r.nextTierThresholds as { tier?: number; volumeThresholdUsd?: string } | undefined;
-      const lines = ["👑 VIP Tier", "", `Tier: VIP${r.tier}`, `Volume: ${vipUsd(toNum(r.settledVolume30dUsd))}`];
-      if (next?.volumeThresholdUsd) lines.push(`VIP${next.tier} Needs: ${vipUsd(toNum(next.volumeThresholdUsd))}`);
-      return send(lines.join("\n"));
-    } catch (error) {
-      return send(`⚠️ VIP status error: ${error instanceof Error ? error.message : error}`);
-    }
-  }
+  if (name === "/update") return send(await accountText());
   if (name === "/claim") {
     return send(await claimText());
   }
-  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/bot\n/balance\n/claim\n/vip\n/dust\n/swapall\n/dashboard\n\nOr type: limit volume 500k / market volume 500k");
+  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/bot\n/balance\n/claim\n/update\n/dust\n/swapall\n/dashboard\n\nOr type: limit volume 500k / market volume 500k");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
