@@ -327,7 +327,7 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
       if (reached > (job.milestones ?? 0) && job.doneVolume < job.targetVolume) {
         job.milestones = reached;
         await persistJob(job);
-        await notify(`🚨 Volume Update\n\n📊 Volume: ${shown(await jobVolume(job.base, job.doneVolume))}\n🔃 Swap: ${num(reached * 25)}\n⏳ Time: ${elapsed(job)}\n${(await last30Lines()).join("\n")}`);
+        await notify(`🚨 Volume Update\n\n📊 Volume: ${shown(await jobVolume(job.base, job.doneVolume))}\n🔃 Swap: ${num(reached * 25)}\n⏳ Time: ${elapsed(job)}`);
       }
     } catch (error) {
       job.active = false;

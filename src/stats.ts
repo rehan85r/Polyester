@@ -21,12 +21,12 @@ async function read(period: Record<string, unknown>): Promise<{ volume: number; 
 /** Polyester only splits statistics by whole UTC days, so a job is measured from what its first day already had. */
 const fromDay = (day: string) => read({ range: { startTime: `${day}T00:00:00Z`, endTime: new Date((Math.floor(Date.now() / DAY) + 1) * DAY).toISOString() } });
 
-export type Baseline = { day: string; volume: number };
+export type Baseline = { day: string; volume: number; fees?: number };
 
 export async function baseline(): Promise<Baseline | undefined> {
   const day = new Date().toISOString().slice(0, 10);
   const stats = await fromDay(day);
-  return stats ? { day, volume: stats.volume } : undefined;
+  return stats ? { day, volume: stats.volume, fees: stats.fees } : undefined;
 }
 
 /**
@@ -37,6 +37,13 @@ export async function jobVolume(base: Baseline | undefined, counted: number): Pr
   if (!base) return counted;
   const stats = await fromDay(base.day);
   return stats ? Math.max(0, stats.volume - base.volume) : null;
+}
+
+/** Realized cost added since the job started. Null if it cannot be worked out. */
+export async function jobFees(base: Baseline | undefined): Promise<number | null> {
+  if (base?.fees === undefined) return null;
+  const stats = await fromDay(base.day);
+  return stats ? Math.max(0, stats.fees - base.fees) : null;
 }
 
 export const shown = (value: number | null) => (value === null ? "—" : num(value));
