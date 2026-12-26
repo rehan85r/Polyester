@@ -211,7 +211,7 @@ function render(d) {
     ico.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12h4.2l2.2-5.5 4.4 11L15.6 12H21.5"/></svg>';
     const copy = el("div", "agent-copy");
     copy.append(el("h2", "", "Trading Agent"));
-    if (j) copy.append(el("p", "", j.type + " \u00b7 " + Math.floor(pctOf(j.done, j.target)) + "% complete"));
+    if (j) copy.append(el("p", "", Math.floor(pctOf(j.done, j.target)) + "% \u2022 Complete"));
     const pill = el("div", j ? "agent-pill on" : "agent-pill");
     pill.append(el("i"), el("span", "", j ? "Running" : "Idle"));
     top.append(ico, copy, pill);
