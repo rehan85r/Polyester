@@ -231,7 +231,8 @@ export async function makerSummary(job: MakerJob): Promise<string> {
     `✅ Filled Orders: ${num(job.fills)}`,
     `⚠️ Canceled Orders: ${num(job.canceled ?? job.requotes)}`
   ];
-  lines.push(...await last30Lines());
+  const fees = await jobFees(job.base);
+  lines.push(`💵 Fees: ${fees === null ? "—" : `$${num(fees)}`}`);
   lines.push(`⏳ Time: ${minsSince(job.startedAt)}m`);
   if (end !== undefined) lines.push(`💰 Balance: $${num(end)}`);
   if (holding) lines.push("Still holding some token (check /balance).");
