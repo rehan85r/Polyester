@@ -260,7 +260,8 @@ export async function makerStatus(job: MakerJob | null, lifetime?: number): Prom
   const fees = await runningFees(job);
   if (fees !== undefined) lines.push(`💵 Fees: $${num(fees)}`);
   lines.push(`⏳ Time: ${minsSince(job.startedAt)}m`);
-  if (lifetime !== undefined) lines.push(`🤖 Bot Lifetime Volume: $${num(lifetime)}`);
+  // A limit job is added to the stored total when it ends, so a running one is counted here.
+  if (lifetime !== undefined) lines.push(`🤖 Bot Lifetime Volume: $${num(lifetime + (job.active ? job.done : 0))}`);
   if (job.note) lines.push(`Note: ${job.note}`);
   return lines.join("\n");
 }
