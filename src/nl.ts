@@ -3,7 +3,6 @@ export type Intent =
   | { kind: "swap"; amount: number | "all"; from: string; to: string }
   | { kind: "volume"; target: number; solOnly?: boolean }
   | { kind: "stop" }
-  | { kind: "status" }
   | { kind: "balance" }
   | { kind: "claim" }
   | { kind: "vip" }
@@ -40,7 +39,6 @@ export function parseIntent(raw: string, symbols: string[]): Intent {
   if (/\bdust\b/.test(text) && /\b(convert|karo|kardo|krdo|krlo|karlo|usdt)\b/.test(text)) return { kind: "dust" };
   if (/\b(claim)\b/.test(text)) return { kind: "claim" };
   if (/\b(vip|total volume|30d|30 day|polyester (ka )?volume|mera volume)\b/.test(text)) return { kind: "vip" };
-  if (/\b(status|progress|kitna hua|kahan tak)\b/.test(text)) return { kind: "status" };
   if (/\b(balance|balances|kitne paise|kitna hai)\b/.test(text)) return { kind: "balance" };
 
   if (/\b(volume|vol)\b/.test(text)) {

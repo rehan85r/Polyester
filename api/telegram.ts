@@ -6,7 +6,7 @@ import { kv, setHardDeadline, assetMeta, jobSummary, decToBig, floorToScale, loa
 import { loadMakerJob, saveMakerJob, runMakerChunk, makerStatus, makerSummary, sellOnStop, parseAmount, startMakerJob, livePrice } from "../src/maker.js";
 import { parseIntent, type Intent, isSwapAll } from "../src/nl.js";
 import { toTelegramHtml, num, qty } from "../src/format.js";
-import { baseline, jobVolume, last30Lines, shown } from "../src/stats.js";
+import { baseline, jobFees, jobVolume, shown } from "../src/stats.js";
 import { convertDust } from "../src/dust.js";
 import { runAgent, type Action, type Readers } from "../src/ai.js";
 
@@ -208,9 +208,14 @@ async function claimText(): Promise<string> {
   }
 }
 
+async function feesText(job: Job): Promise<string> {
+  const fees = await jobFees(job.base);
+  return fees === null ? "—" : `$${num(fees)}`;
+}
+
 async function statusText(job: Job | null): Promise<string> {
   if (!job) return "No job has run yet.";
-  return `${job.active ? "🟢 Running" : "🔴 Stopped"}\nVolume: ${shown(await jobVolume(job.base, job.doneVolume))} / ${num(job.targetVolume)}\nSwaps: ${num(job.legs)}\n${(await last30Lines()).join("\n")}\nUSDT floor: ${num(job.minUsdt)}\nPairs: ${job.mode === "sol" ? "SOL/USDT" : "all"}${job.holding ? `\nHolding: ${qty(job.holding.amount)} ${job.holding.symbol}` : ""}${job.note ? `\nNote: ${job.note}` : ""}`;
+  return `${job.active ? "🟢 Running" : "🔴 Stopped"}\nVolume: ${shown(await jobVolume(job.base, job.doneVolume))} / ${num(job.targetVolume)}\nSwaps: ${num(job.legs)}\nFees: ${await feesText(job)}\nUSDT floor: ${num(job.minUsdt)}\nPairs: ${job.mode === "sol" ? "SOL/USDT" : "all"}${job.holding ? `\nHolding: ${qty(job.holding.amount)} ${job.holding.symbol}` : ""}${job.note ? `\nNote: ${job.note}` : ""}`;
 }
 
 async function runSwap(amount: number | "all", from: string, to: string): Promise<void> {
@@ -316,13 +321,13 @@ async function perform(action: Action, host: string): Promise<void> {
 }
 
 /** Short exact commands, handled without the AI. Everything else goes to the agent. */
-const EXACT = /^\s*(stop|status|balance|claim|vip|dust|dashboard)\s*$/i;
+const EXACT = /^\s*(stop|bot|balance|claim|vip|dust|dashboard)\s*$/i;
 
 /** Rule-based handling, used when there is no AI key or the AI call fails. */
 async function byRules(intent: Intent, host: string): Promise<boolean> {
   if (intent.kind === "swap") await runSwap(intent.amount, intent.from, intent.to);
   else if (intent.kind === "volume") await command(`/market ${intent.target}`, host);
-  else if (intent.kind === "stop" || intent.kind === "status" || intent.kind === "balance" || intent.kind === "claim" || intent.kind === "vip" || intent.kind === "dust" || intent.kind === "swapall") await command(`/${intent.kind}`, host);
+  else if (intent.kind === "stop" || intent.kind === "balance" || intent.kind === "claim" || intent.kind === "vip" || intent.kind === "dust" || intent.kind === "swapall") await command(`/${intent.kind}`, host);
   else return false;
   return true;
 }
@@ -349,11 +354,11 @@ async function command(text: string, host: string): Promise<void> {
     }
     if (await byRules(parseIntent(text, symbols), host)) return;
     if (failure) return send(`⚠️ AI error: ${failure}`);
-    return send("I did not understand. Try:\n• swap 1k USDT to BTC\n• market volume 1M\n• stop / status / balance / claim / vip");
+    return send("I did not understand. Try:\n• swap 1k USDT to BTC\n• market volume 1M\n• stop / bot / balance / claim / vip");
   }
   const [raw, ...args] = text.trim().split(/\s+/);
   const name = raw.split("@")[0].toLowerCase();
-  if (name === "/limit" || name === "/market" || name === "/status") await closeDeadJobs();
+  if (name === "/limit" || name === "/market" || name === "/bot") await closeDeadJobs();
   if (name === "/limit") {
     const target = parseAmount(args[0]);
     const symbol = args[1] ? args[1].toUpperCase() : "AUTO";
@@ -403,7 +408,7 @@ async function command(text: string, host: string): Promise<void> {
     }
     return;
   }
-  if (name === "/status") {
+  if (name === "/bot") {
     const mj = await loadMakerJob();
     if (mj?.active) return send(await makerStatus(mj));
     const sj = await loadJob();
@@ -439,7 +444,7 @@ async function command(text: string, host: string): Promise<void> {
   if (name === "/claim") {
     return send(await claimText());
   }
-  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/status\n/balance\n/claim\n/vip\n/dust\n/swapall\n/dashboard\n\nOr type: limit volume 500k / market volume 500k");
+  return send("Commands:\n/limit <target>  (limit orders)\n/market <target>  (market orders)\n/stop\n/bot\n/balance\n/claim\n/vip\n/dust\n/swapall\n/dashboard\n\nOr type: limit volume 500k / market volume 500k");
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse): Promise<void> {
