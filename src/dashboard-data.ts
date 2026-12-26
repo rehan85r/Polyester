@@ -63,7 +63,15 @@ async function bot() {
   if (market?.active) {
     return { job: { type: "Market", done: await jobVolume(market.base, market.doneVolume), target: market.targetVolume, fills: market.legs, startedAt: market.startedAt } };
   }
-  return { job: null };
+  // Idle: describe whichever job was started last.
+  const runs = [
+    ...(maker ? [{ type: "Limit", job: maker, counted: maker.done, orders: maker.fills }] : []),
+    ...(market ? [{ type: "Market", job: market, counted: market.doneVolume, orders: market.legs }] : [])
+  ].sort((a, b) => b.job.startedAt.localeCompare(a.job.startedAt));
+  if (!runs.length) return { job: null };
+  const { type, job, counted, orders } = runs[0];
+  const minutes = job.endedAt ? Math.max(1, Math.round((Date.parse(job.endedAt) - Date.parse(job.startedAt)) / 60000)) : null;
+  return { job: null, last: { type, orders, minutes, completed: job.note === "target reached", volume: job.finalVolume ?? counted } };
 }
 
 /** Everything the dashboard shows. A section that fails is null so the rest still loads. Read-only. */
