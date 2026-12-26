@@ -168,6 +168,12 @@ function usdShort(value: number): string {
   return value < 1000 ? `$${num(value)}` : `$${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(value)}`;
 }
 
+/** $999, then $1K, $1.1K ... $1M, $1.5M. Cut to one decimal, so a step shows only once it is reached. */
+function vipUsd(value: number): string {
+  const step = value >= 1e9 ? 1e8 : value >= 1e6 ? 1e5 : value >= 1e3 ? 100 : 1;
+  return `$${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(Math.floor(value / step) * step)}`;
+}
+
 async function balanceText(): Promise<string> {
   const rows = (await getPolyesterBalances()).filter((row) => Number(row.available) >= 1e-6);
   const priced = await Promise.all(rows.map(async (row) => {
@@ -426,16 +432,9 @@ async function command(text: string, host: string): Promise<void> {
     try {
       const r = await polyesterConnectRpc<Record<string, unknown>>("vip.v1.VIPService/GetVIPStatus", {});
       const toNum = (v: unknown) => Number(v ?? 0);
-      const usd = (n: number) => `$${num(n)}`;
       const next = r.nextTierThresholds as { tier?: number; volumeThresholdUsd?: string } | undefined;
-      const lines = [
-        "Polyester Account 👤",
-        "",
-        `🏆 Tier: VIP${r.tier}`,
-        `📊 Volume: ${usd(toNum(r.settledVolume30dUsd))}`,
-        `📈 Portfolio: ${usd(toNum(r.averageAop30dUsd))}`
-      ];
-      if (next?.volumeThresholdUsd) lines.push(`🎯 VIP${next.tier} Needs: ${usd(toNum(next.volumeThresholdUsd))}`);
+      const lines = ["👑 VIP Tier", "", `Tier: VIP${r.tier}`, `Volume: ${vipUsd(toNum(r.settledVolume30dUsd))}`];
+      if (next?.volumeThresholdUsd) lines.push(`VIP${next.tier} Needs: ${vipUsd(toNum(next.volumeThresholdUsd))}`);
       return send(lines.join("\n"));
     } catch (error) {
       return send(`⚠️ VIP status error: ${error instanceof Error ? error.message : error}`);
