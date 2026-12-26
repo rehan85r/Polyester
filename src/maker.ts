@@ -1,7 +1,7 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
 import { num } from "./format.js";
 import { kv } from "./trader.js";
-import { baseline, jobVolume, last30Lines, shown, type Baseline } from "./stats.js";
+import { baseline, jobFees, jobVolume, last30Lines, shown, type Baseline } from "./stats.js";
 
 /**
  * Maker-mode volume trader: quotes post-only limit orders at the best bid/ask (so fills pay the lower maker fee),
@@ -419,7 +419,8 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
     const reached = Math.floor(job.fills / 25);
     if (job.active && reached > (job.milestones ?? 0) && job.done < job.target) {
       job.milestones = reached;
-      await notify(`🚨 Volume Update\n\n📊 Volume: ${shown(await jobVolume(job.base, job.done))}\n✅ Filled Orders: ${num(reached * 25)}\n${(await last30Lines()).join("\n")}\n⏳ Time: ${minsSince(job.startedAt)}m`);
+      const fees = await jobFees(job.base);
+      await notify(`🚨 Volume Update\n\n📊 Volume: ${shown(await jobVolume(job.base, job.done))}\n✅ Filled Orders: ${num(reached * 25)}\n💵 Fees: ${fees === null ? "—" : `$${num(fees)}`}\n⏳ Time: ${minsSince(job.startedAt)}m`);
     }
     await persist(job);
   }
