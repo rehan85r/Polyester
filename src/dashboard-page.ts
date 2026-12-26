@@ -82,8 +82,8 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .agent-pill.on i{background:#34d399}
 .agent-line{height:1px;background:rgba(255,255,255,.12);margin:14px 0 14px}
 .agent-vol{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.agent-vol span{color:#a0a0a8;font-size:15px;font-weight:400}
-.agent-vol b{font-size:22px;font-weight:600;letter-spacing:-.03em}
+.agent-vol span{white-space:nowrap;color:#a0a0a8;font-size:15px;font-weight:400}
+.agent-vol b{text-align:right;white-space:nowrap;font-size:clamp(17px,5.2vw,22px);font-weight:600;letter-spacing:-.03em}
 .agent-bars{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:58px;margin-top:20px}
 .agent-bars i{width:16px;border-radius:6px;background:#3a3a44;display:block}
 .agent-bars i.on{background:#FF216F}
@@ -216,7 +216,9 @@ function render(d) {
     pill.append(el("i"), el("span", "", j ? "Running" : "Idle"));
     top.append(ico, copy, pill);
     const vol = el("div", "agent-vol");
-    vol.append(el("span", "", "Lifetime volume"), el("b", "", money(d.bot.lifetime)));
+    // While a job runs this line shows its progress; otherwise the bot's lifetime volume.
+    if (j) vol.append(el("span", "", j.type + " Order"), el("b", "", money(j.done) + " / " + whole(j.target)));
+    else vol.append(el("span", "", "Lifetime volume"), el("b", "", money(d.bot.lifetime)));
     bot.append(top, el("div", "agent-line"), vol);
     const days = (d.daily || []).slice(-7);
     if (days.length) {
