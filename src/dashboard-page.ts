@@ -49,7 +49,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .pctpill{position:relative;overflow:hidden;flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:50px;border-radius:999px;background:#fff;color:#16161a;font-size:15px;font-weight:600;padding-bottom:6px}
 .pctpill .bolt{width:15px;height:15px;color:#FF216F;flex:none}
 .pctpill .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:16px}
-.leftpill{display:flex;align-items:center;justify-content:center;gap:8px;height:35px;border-radius:999px;background:#1a1a20;color:#fff;border:1.5px solid rgba(255,255,255,.62);font-size:15px;font-weight:500;padding:0 12px;white-space:nowrap}.vt{position:relative;width:78px;height:3px;border-radius:99px;background:#fff;flex:none}.vtfill{position:absolute;left:0;top:0;height:3px;width:0;border-radius:99px;background:#FF216F}.vtdot,.vthead{position:absolute;top:50%;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%)}.vtdot{left:0;background:#fff}.vthead{background:#FF216F}
+.leftpill{flex:1;display:flex;align-items:center;justify-content:space-between;gap:12px;height:44px;border-radius:999px;background:#1a1a20;color:#fff;border:1px solid rgba(255,255,255,.18);font-size:15px;font-weight:600;padding:0 18px;white-space:nowrap}.vt{position:relative;flex:1;height:6px;border-radius:99px;background:#33333d}.vtfill{position:absolute;left:0;top:0;height:6px;width:0;border-radius:99px;background:linear-gradient(90deg,#FF216F,#FFB35C)}.vthead{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;transform:translate(-50%,-50%);background:#FFB3C9;border:2.5px solid #16161a;box-shadow:0 0 10px rgba(255,120,110,.8);box-sizing:border-box}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .tile{min-height:125px;padding:16px 14px 14px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;border:0;border-radius:28px}
 .tile.pink{background:#FF216F}
@@ -179,7 +179,7 @@ function render(d) {
     vtfill.style.width = pct + "%";
     const vthead = el("i", "vthead");
     vthead.style.left = pct + "%";
-    vt.append(vtfill, el("i", "vtdot"), vthead);
+    vt.append(vtfill, vthead);
     leftEl.append(vt, el("span", "", "VIP " + goal));
     pills.append(leftEl);
     hero.append(top, fig, pills);
