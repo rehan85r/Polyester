@@ -80,13 +80,16 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .agent-pill{display:flex;align-items:center;gap:6px;flex:none;background:#2a2a32;color:#e4e4ea;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:500}
 .agent-pill i{width:8px;height:8px;border-radius:50%;background:#9a9aa3;display:block}
 .agent-pill.on i{background:#34d399}
+.run-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:#c9c9d0}
+.run-head em{font-style:normal;font-weight:600;color:#FF216F}
+.run-track{height:10px;border-radius:99px;background:#2a2a32;overflow:hidden;margin-top:10px}
+.run-track div{height:100%;border-radius:99px;background:#FF216F}
+.run-ends{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:12px;color:#8e8e98}
+.run-boxes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:14px}
+.run-boxes div{background:#1f1f27;border-radius:16px;padding:10px 12px}
+.run-boxes span{display:block;color:#8e8e98;font-size:12px}
+.run-boxes b{display:block;font-size:18px;font-weight:600;white-space:nowrap}
 .agent-line{height:1px;background:rgba(255,255,255,.12);margin:14px 0 14px}
-.agent-vol{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.agent-vol span{white-space:nowrap;color:#a0a0a8;font-size:15px;font-weight:400}
-.agent-vol b{text-align:right;white-space:nowrap;font-size:clamp(17px,5.2vw,22px);font-weight:600;letter-spacing:-.03em}
-.agent-bars{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:58px;margin-top:20px}
-.agent-bars i{width:16px;border-radius:6px;background:#3a3a44;display:block}
-.agent-bars i.on{background:#FF216F}
 .idle{display:flex;align-items:center;gap:12px;margin-bottom:16px;color:var(--muted)}
 .idle i{width:40px;height:40px;border-radius:6px;background:#F7F7F7;display:grid;place-items:center;font-style:normal}
 .idle i svg{width:18px;height:18px;display:block}
@@ -216,25 +219,25 @@ function render(d) {
     pill.append(el("i"), el("span", "", j ? "Running" : "Idle"));
     top.append(ico, copy, pill);
     bot.append(top);
+    const head = (label, value) => { const h = el("div", "run-head"); h.append(el("span", "", label), el("em", "", value)); return h; };
+    const boxes = items => {
+      const grid = el("div", "run-boxes");
+      for (const [label, value] of items) { const box = el("div"); box.append(el("span", "", label), el("b", "", value)); grid.append(box); }
+      return grid;
+    };
+    const mins = n => n == null ? "\u2014" : whole(n) + "m";
+    const last = d.bot.last;
     if (j) {
-      const vol = el("div", "agent-vol");
-      vol.append(el("span", "", j.type + " Order"), el("b", "", (j.done === null ? "\u2014" : money(j.done)) + " / " + whole(j.target)));
-      bot.append(el("div", "agent-line"), vol);
-    }
-    const days = (d.daily || []).slice(-7);
-    if (days.length) {
-      const bars = el("div", "agent-bars");
-      const max = Math.max(1, ...days.map(x => Number(x.volume) || 0));
-      let peak = 0;
-      days.forEach((x, n) => { if ((Number(x.volume) || 0) >= (Number(days[peak].volume) || 0)) peak = n; });
-      days.forEach((x, n) => {
-        const bar = el("i");
-        const v = Number(x.volume) || 0;
-        bar.style.height = Math.max(6, Math.round(v / max * 52)) + "px";
-        if (n === peak && v > 0) bar.className = "on";
-        bars.append(bar);
-      });
-      bot.append(bars);
+      const pct = Math.floor(pctOf(j.done, j.target));
+      const track = el("div", "run-track"), fill = el("div"), ends = el("div", "run-ends");
+      fill.style.width = pctOf(j.done, j.target) + "%"; track.append(fill);
+      ends.append(el("span", "", j.done === null ? "\u2014" : money(j.done)), el("span", "", money(j.target)));
+      const items = j.type === "Limit" ? [["Filled", whole(j.fills)], ["Canceled", whole(j.canceled)]] : [["Swaps", whole(j.fills)]];
+      items.push(["Time", mins(Math.max(1, (Date.now() - new Date(j.startedAt)) / 60000))]);
+      bot.append(el("div", "agent-line"), head(j.type + " Order", pct + "%"), track, ends, boxes(items));
+    } else if (last) {
+      bot.append(el("div", "agent-line"), head("Last Run \u00b7 " + last.type, last.completed ? "Completed" : "Stopped"),
+        boxes([["Volume", "$" + shortUsd(last.volume)], [last.type === "Limit" ? "Orders" : "Swaps", whole(last.orders)], ["Time", mins(last.minutes)]]));
     }
   }
 

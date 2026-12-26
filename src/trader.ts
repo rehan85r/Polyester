@@ -22,6 +22,9 @@ export type Job = {
   skip?: string[];
   /** Polyester volume already on the account when the job started. */
   base?: Baseline;
+  /** When the job ended and the volume it reported then. */
+  endedAt?: string;
+  finalVolume?: number;
   /** How many swaps did not fill. */
   unfilled?: number;
   /** Progress notifications already sent (0-3 for 25%, 50%, 75%). */
@@ -170,10 +173,14 @@ const MAX_BUY_IMPACT_BPS = 15;
 const elapsed = (job: Job) => `${Math.max(1, Math.round((Date.now() - new Date(job.startedAt).getTime()) / 60000))}m`;
 
 export async function jobSummary(job: Job): Promise<string> {
+  const volume = await jobVolume(job.base, job.doneVolume);
+  job.endedAt = new Date().toISOString();
+  job.finalVolume = volume ?? undefined;
+  await saveJob(job).catch(() => undefined);
   const lines = [
     "📋 Market Order Summary",
     "",
-    `📊 Volume: ${shown(await jobVolume(job.base, job.doneVolume))}`,
+    `📊 Volume: ${shown(volume)}`,
     `🔃 Swap: ${num(job.legs)}`,
     `⏳ Time: ${elapsed(job)}`
   ];

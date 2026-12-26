@@ -30,6 +30,9 @@ export type MakerJob = {
   lowFunds?: number;
   /** Polyester volume already on the account when the job started. */
   base?: Baseline;
+  /** When the job ended and the volume it reported then. */
+  endedAt?: string;
+  finalVolume?: number;
   startedAt: string;
   milestones?: number;
   errors?: number;
@@ -215,12 +218,16 @@ async function usdtAvailable(): Promise<number> {
 export async function makerSummary(job: MakerJob): Promise<string> {
   const holding = BigInt(job.holdScaled) > 0n;
   const completed = job.note === "target reached";
+  const volume = await jobVolume(job.base, job.done);
+  job.endedAt = new Date().toISOString();
+  job.finalVolume = volume ?? undefined;
+  await saveMakerJob(job).catch(() => undefined);
   let end: number | undefined;
   try { end = await usdtAvailable(); } catch { /* balance is optional */ }
   const lines = [
     ...(completed ? ["✅ Limit Order Completed", "", "📋 Trading Summary"] : ["🔴 Limit Order Stopped", "", "📋 Trading Summary"]),
     "",
-    `📊 Volume: ${shown(await jobVolume(job.base, job.done))}`,
+    `📊 Volume: ${shown(volume)}`,
     `✅ Filled Orders: ${num(job.fills)}`,
     `⚠️ Canceled Orders: ${num(job.canceled ?? job.requotes)}`
   ];
