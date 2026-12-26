@@ -3,12 +3,12 @@ import { loadJob } from "./trader.js";
 import { livePrice, loadMakerJob } from "./maker.js";
 import { jobVolume } from "./stats.js";
 
-type Stats = { volumeUsd?: string; feesUsd?: string; tradeCount?: string; windowStart?: string };
+type Stats = { volumeUsd?: string; realizedPnlUsd?: string; tradeCount?: string; windowStart?: string };
 const DAY = 86_400_000;
 
 const stats = (period: Record<string, unknown>) =>
   polyesterConnectRpc<Stats>("pnl.v1.ProfitAndLossService/GetTradingStatistics", period);
-const pick = (s: Stats) => ({ volume: Number(s.volumeUsd ?? 0), fees: Number(s.feesUsd ?? 0), trades: Number(s.tradeCount ?? 0), since: s.windowStart });
+const pick = (s: Stats) => ({ volume: Number(s.volumeUsd ?? 0), fees: 0 - Number(s.realizedPnlUsd ?? 0), trades: Number(s.tradeCount ?? 0), since: s.windowStart });
 
 async function account() {
   const [today, month, lifetime] = await Promise.all(

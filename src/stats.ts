@@ -1,14 +1,17 @@
 import { polyesterConnectRpc } from "./polyester-auth.js";
 import { num } from "./format.js";
 
-/** Volume and fees as Polyester reports them, read live each time they are shown. */
+/**
+ * Volume and fees as Polyester reports them, read live each time they are shown.
+ * "Fees" is Polyester's Realized figure (trade losses including fees), shown as a cost.
+ */
 
 const DAY = 86_400_000;
 
 async function read(period: Record<string, unknown>): Promise<{ volume: number; fees: number } | null> {
   try {
-    const r = await polyesterConnectRpc<{ volumeUsd?: string; feesUsd?: string }>("pnl.v1.ProfitAndLossService/GetTradingStatistics", period);
-    return { volume: Number(r.volumeUsd ?? 0), fees: Number(r.feesUsd ?? 0) };
+    const r = await polyesterConnectRpc<{ volumeUsd?: string; realizedPnlUsd?: string }>("pnl.v1.ProfitAndLossService/GetTradingStatistics", period);
+    return { volume: Number(r.volumeUsd ?? 0), fees: 0 - Number(r.realizedPnlUsd ?? 0) };
   } catch (error) {
     console.error(error);
     return null;
@@ -40,5 +43,5 @@ export const shown = (value: number | null) => (value === null ? "—" : num(val
 
 export async function last30Lines(): Promise<string[]> {
   const stats = await read({ window: "PROFIT_AND_LOSS_WINDOW_DAYS_30" });
-  return [`📅 30D Volume: ${shown(stats ? stats.volume : null)}`, `💵 30D Fees: ${stats ? `$${num(stats.fees)}` : "—"}`];
+  return [`📅 30D Volume: ${shown(stats ? stats.volume : null)}`, `💵 Fees: ${stats ? `$${num(stats.fees)}` : "—"}`];
 }
