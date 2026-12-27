@@ -69,8 +69,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .between{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12.5px;margin-bottom:14px}
 .agent{background:#10131A;color:#fff;border:0;border-radius:28px;padding:16px 16px 18px}
 .agent-top{display:flex;align-items:center;gap:10px}
-.agent-ico{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;background:#2a1020;color:#FF216F;box-shadow:inset 0 0 0 1.5px #FF216F}
-.agent-ico svg{width:22px;height:22px;display:block}
+.agent-ico{width:46px;height:46px;flex:none;display:block}
 .agent-copy{flex:1;min-width:0}
 .agent-copy h2{margin:0;color:#fff;font-size:15px;font-weight:600;letter-spacing:-.02em}
 .agent-copy p{margin-top:2px;color:#9b9ba4;font-size:13px;font-weight:400}
@@ -199,8 +198,8 @@ function render(d) {
   if (!d.bot) missing(bot);
   else {
     const top = el("div", "agent-top");
-    const ico = el("div", "agent-ico");
-    ico.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12h4.2l2.2-5.5 4.4 11L15.6 12H21.5"/></svg>';
+    const ico = el("img", "agent-ico");
+    ico.src = "${AGENT_AVATAR}"; ico.alt = "";
     const copy = el("div", "agent-copy");
     copy.append(el("h2", "", "Trading Agent"));
     if (j) copy.append(el("p", "", Math.floor(pctOf(j.done, j.target)) + "% \u2022 Complete"));
