@@ -225,7 +225,7 @@ function render(d) {
       items.push(["Time", mins(Math.max(1, (Date.now() - new Date(j.startedAt)) / 60000))]);
       bot.append(el("div", "agent-line"), head(j.type + " Order", pct + "%"), track, ends, boxes(items));
     } else if (last) {
-      bot.append(el("div", "agent-line"), head("Last Run \u00b7 " + last.type, last.completed ? "Completed" : "Stopped"),
+      bot.append(el("div", "agent-line"), head("Last Run \u00b7 " + last.type + " Order", last.completed ? "Completed" : "Stopped"),
         boxes([["Volume", "$" + shortUsd(last.volume)], [last.type === "Limit" ? "Orders" : "Swaps", whole(last.orders)], ["Time", mins(last.minutes)]]));
     }
   }
