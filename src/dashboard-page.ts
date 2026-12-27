@@ -100,6 +100,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .col.sel{color:var(--text);font-weight:500}
 .col:focus-visible{outline:2px solid var(--pink);border-radius:8px}
 .week{background:#059669;border:0;border-radius:20px;color:#fff;padding:15px}.week h2,.week .readout b,.week .col.sel{color:#fff}.week .readout span,.week .col{color:rgba(255,255,255,.85)}.week .pill{background:rgba(255,255,255,.14);color:#fff}.week .bars{background-image:repeating-linear-gradient(to top,rgba(255,255,255,.12) 0 1px,transparent 1px 36px)}.week .bar{background:rgba(255,255,255,.4)}.week .col.sel .bar{background:#fff}.week .col:focus-visible{outline-color:#fff}
+.week h2{display:flex;align-items:center;gap:8px;white-space:nowrap}.week h2 svg{width:18px;height:18px;flex:none}
 .skel{height:120px;background:linear-gradient(90deg,#fff 30%,#F7F7F7 50%,#fff 70%);background-size:200% 100%;animation:sh 1.3s linear infinite}
 @keyframes sh{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.skel{animation:none}}
@@ -233,7 +234,8 @@ function render(d) {
 
   if (d.daily) {
     const week = d.daily.reduce((sum, x) => sum + x.volume, 0);
-    const chart = pane(card("Last 7 days", "wide week", money(week) + " total"), "activity");
+    const chart = pane(card("Last 7D Volume", "wide week", money(week) + " total"), "activity");
+    chart.querySelector("h2").insertAdjacentHTML("afterbegin", '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="12" width="4.5" height="9" rx="1.2"/><rect x="9.75" y="7" width="4.5" height="14" rx="1.2"/><rect x="16.5" y="3" width="4.5" height="18" rx="1.2"/></svg>');
     const out = el("div", "readout"), bars = el("div", "bars");
     const max = Math.max(1, ...d.daily.map(x => x.volume));
     const show = x => {
