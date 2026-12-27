@@ -69,7 +69,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .between{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12.5px;margin-bottom:14px}
 .agent{background:#10131A;color:#fff;border:0;border-radius:28px;padding:16px 16px 18px}
 .agent-top{display:flex;align-items:center;gap:10px}
-.agent-ico{width:46px;height:46px;flex:none;display:block}
+.agent-ico{width:45px;height:45px;flex:none;display:block}
 .agent-copy{flex:1;min-width:0}
 .agent-copy h2{margin:0;color:#fff;font-size:20px;font-weight:600;letter-spacing:-.02em}
 .agent-copy p{margin-top:2px;color:#9b9ba4;font-size:13px;font-weight:400}
