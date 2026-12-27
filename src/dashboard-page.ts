@@ -62,7 +62,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .tile-ico{width:34px;height:34px;display:grid;place-items:center;flex:none}
 .tile-ico svg{width:32px;height:32px;display:block}
 .tile .value{font-size:25px;font-weight:600;letter-spacing:-.04em;line-height:1;margin:0}
-.chev{font-size:22px;line-height:1;opacity:.92}
+.chev{width:28px;height:28px;margin-right:3px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;flex:none}.chev svg{width:16px;height:16px;display:block}
 
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .row span{color:var(--muted);font-weight:400}
@@ -199,7 +199,9 @@ function render(d) {
       ico.innerHTML = spec[3];
       head.append(el("div", "label", spec[1]), ico);
       const foot = el("div", "tile-bot");
-      foot.append(el("div", "value", spec[2]), el("span", "chev", "\u203a"));
+      const chev = el("span", "chev");
+      chev.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+      foot.append(el("div", "value", spec[2]), chev);
       t.append(head, foot);
       tiles.append(t);
     }
