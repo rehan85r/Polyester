@@ -215,7 +215,7 @@ function render(d) {
     };
     const mins = n => n == null ? "\u2014" : whole(n) + "m";
     const last = d.bot.last;
-    const cost = n => n == null ? "\u2014" : "$" + shortUsd(n);
+    const cost = n => n == null ? "\u2014" : "$" + Math.floor(n).toLocaleString("en-US");
     if (j) {
       const pct = Math.floor(pctOf(j.done, j.target));
       const track = el("div", "run-track"), fill = el("div"), ends = el("div", "run-ends");
@@ -227,7 +227,7 @@ function render(d) {
       bot.append(el("div", "agent-line"), head(j.type + " Order", pct + "%"), track, ends, boxes(items));
     } else if (last) {
       bot.append(el("div", "agent-line"), head("Last Run \u00b7 " + last.type + " Order", last.completed ? "Completed" : "Stopped"),
-        boxes([["Volume", "$" + floored(last.volume)], ["Fees", cost(last.fees)], [last.type === "Limit" ? "Orders" : "Swaps", whole(last.orders)], ["Time", mins(last.minutes)]]));
+        boxes([["Volume", "$" + (last.volume >= 1e6 ? floored(last.volume) : compact(Math.floor(last.volume >= 1e3 ? last.volume / 1e3 : last.volume) * (last.volume >= 1e3 ? 1e3 : 1)))], ["Fees", cost(last.fees)], [last.type === "Limit" ? "Orders" : "Swaps", whole(last.orders)], ["Time", mins(last.minutes)]]));
     }
   }
 
