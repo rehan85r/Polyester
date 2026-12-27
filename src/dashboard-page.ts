@@ -71,7 +71,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .agent-top{display:flex;align-items:center;gap:10px}
 .agent-ico{width:46px;height:46px;flex:none;display:block}
 .agent-copy{flex:1;min-width:0}
-.agent-copy h2{margin:0;color:#fff;font-size:20px;font-weight:700;letter-spacing:-.02em}
+.agent-copy h2{margin:0;color:#fff;font-size:20px;font-weight:600;letter-spacing:-.02em}
 .agent-copy p{margin-top:2px;color:#9b9ba4;font-size:13px;font-weight:400}
 .agent-pill{display:flex;align-items:center;gap:6px;flex:none;background:#2a2a32;color:#e4e4ea;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:500}
 .agent-pill i{width:8px;height:8px;border-radius:50%;background:#F59E0B;display:block}
