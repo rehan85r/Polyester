@@ -61,7 +61,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .tile-top{align-items:flex-start}.tile-top .label{line-height:1}.tile-top .tile-ico{margin-top:-6px}
 .tile-ico{width:34px;height:34px;display:grid;place-items:center;flex:none}
 .tile-ico svg{width:32px;height:32px;display:block}
-.tile .value{font-size:23px;font-weight:600;letter-spacing:-.04em;line-height:1;margin:0}
+.tile .value{font-size:25px;font-weight:600;letter-spacing:-.04em;line-height:1;margin:0}
 .chev{font-size:22px;line-height:1;opacity:.92}
 
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
