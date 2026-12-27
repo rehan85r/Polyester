@@ -9,7 +9,7 @@ export const PAGE = `<!doctype html>
 <title>Polyester Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{
   color-scheme:light;
@@ -71,7 +71,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .agent-top{display:flex;align-items:center;gap:10px}
 .agent-ico{width:46px;height:46px;flex:none;display:block}
 .agent-copy{flex:1;min-width:0}
-.agent-copy h2{margin:0;color:#fff;font-size:15px;font-weight:600;letter-spacing:-.02em}
+.agent-copy h2{margin:0;color:#fff;font-size:15px;font-weight:700;letter-spacing:-.02em}
 .agent-copy p{margin-top:2px;color:#9b9ba4;font-size:13px;font-weight:400}
 .agent-pill{display:flex;align-items:center;gap:6px;flex:none;background:#2a2a32;color:#e4e4ea;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:500}
 .agent-pill i{width:8px;height:8px;border-radius:50%;background:#F59E0B;display:block}
