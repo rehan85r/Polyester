@@ -25,6 +25,7 @@ export type Job = {
   /** When the job ended and the volume it reported then. */
   endedAt?: string;
   finalVolume?: number;
+  finalFees?: number;
   /** How many swaps did not fill. */
   unfilled?: number;
   /** Progress notifications already sent (0-3 for 25%, 50%, 75%). */
@@ -176,6 +177,8 @@ export async function jobSummary(job: Job): Promise<string> {
   const volume = await jobVolume(job.base, job.doneVolume);
   job.endedAt = new Date().toISOString();
   job.finalVolume = volume ?? undefined;
+  const fees = await jobFees(job.base);
+  job.finalFees = fees ?? undefined;
   await saveJob(job).catch(() => undefined);
   const lines = [
     "📋 Market Order Summary",
@@ -184,7 +187,6 @@ export async function jobSummary(job: Job): Promise<string> {
     `🔃 Swap: ${num(job.legs)}`,
     `⏳ Time: ${elapsed(job)}`
   ];
-  const fees = await jobFees(job.base);
   lines.push(`💵 Fees: ${fees === null ? "—" : `$${num(fees)}`}`);
   if (!job.holding) {
     try {

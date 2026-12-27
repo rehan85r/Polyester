@@ -1,7 +1,7 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
 import { loadJob } from "./trader.js";
 import { livePrice, loadMakerJob } from "./maker.js";
-import { jobVolume } from "./stats.js";
+import { jobFees, jobVolume } from "./stats.js";
 
 type Stats = { volumeUsd?: string; realizedPnlUsd?: string; tradeCount?: string; windowStart?: string };
 const DAY = 86_400_000;
@@ -57,10 +57,10 @@ async function totalUsd(rows: Awaited<ReturnType<typeof balances>>) {
 async function bot() {
   const [maker, market] = await Promise.all([loadMakerJob(), loadJob()]);
   if (maker?.active) {
-    return { job: { type: "Limit", done: await jobVolume(maker.base, maker.done), target: maker.target, fills: maker.fills, canceled: maker.canceled ?? maker.requotes, startedAt: maker.startedAt } };
+    return { job: { type: "Limit", done: await jobVolume(maker.base, maker.done), fees: await jobFees(maker.base), target: maker.target, fills: maker.fills, canceled: maker.canceled ?? maker.requotes, startedAt: maker.startedAt } };
   }
   if (market?.active) {
-    return { job: { type: "Market", done: await jobVolume(market.base, market.doneVolume), target: market.targetVolume, fills: market.legs, startedAt: market.startedAt } };
+    return { job: { type: "Market", done: await jobVolume(market.base, market.doneVolume), fees: await jobFees(market.base), target: market.targetVolume, fills: market.legs, startedAt: market.startedAt } };
   }
   // Idle: describe whichever job was started last.
   const runs = [
@@ -70,7 +70,7 @@ async function bot() {
   if (!runs.length) return { job: null };
   const { type, job, counted, orders } = runs[0];
   const minutes = job.endedAt ? Math.max(1, Math.round((Date.parse(job.endedAt) - Date.parse(job.startedAt)) / 60000)) : null;
-  return { job: null, last: { type, orders, minutes, completed: job.note === "target reached", volume: job.finalVolume ?? counted } };
+  return { job: null, last: { type, orders, minutes, completed: job.note === "target reached", volume: job.finalVolume ?? counted, fees: job.finalFees ?? null } };
 }
 
 /** Everything the dashboard shows. A section that fails is null so the rest still loads. Read-only. */

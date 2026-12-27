@@ -81,10 +81,10 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .run-track{height:10px;border-radius:99px;background:#2a2a32;overflow:hidden;margin-top:10px}
 .run-track div{height:100%;border-radius:99px;background:#FF216F}
 .run-ends{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:12px;color:#8e8e98}
-.run-boxes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:14px}
-.run-boxes div{background:#1f1f27;border-radius:16px;padding:10px 12px}
+.run-boxes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-top:14px}
+.run-boxes div{background:#1f1f27;border-radius:14px;padding:10px 4px;text-align:center}
 .run-boxes span{display:block;color:#8e8e98;font-size:12px}
-.run-boxes b{display:block;font-size:18px;font-weight:600;white-space:nowrap}
+.run-boxes b{display:block;font-size:15px;font-weight:600;white-space:nowrap}
 .agent-line{height:1px;background:rgba(255,255,255,.12);margin:14px 0 14px}
 .idle{display:flex;align-items:center;gap:12px;margin-bottom:16px;color:var(--muted)}
 .idle i{width:40px;height:40px;border-radius:6px;background:#F7F7F7;display:grid;place-items:center;font-style:normal}
@@ -215,17 +215,19 @@ function render(d) {
     };
     const mins = n => n == null ? "\u2014" : whole(n) + "m";
     const last = d.bot.last;
+    const cost = n => n == null ? "\u2014" : "$" + shortUsd(n);
     if (j) {
       const pct = Math.floor(pctOf(j.done, j.target));
       const track = el("div", "run-track"), fill = el("div"), ends = el("div", "run-ends");
       fill.style.width = pctOf(j.done, j.target) + "%"; track.append(fill);
       ends.append(el("span", "", j.done === null ? "\u2014" : money(j.done)), el("span", "", money(j.target)));
       const items = j.type === "Limit" ? [["Filled", whole(j.fills)], ["Canceled", whole(j.canceled)]] : [["Swaps", whole(j.fills)]];
+      items.unshift(["Fees", cost(j.fees)]);
       items.push(["Time", mins(Math.max(1, (Date.now() - new Date(j.startedAt)) / 60000))]);
       bot.append(el("div", "agent-line"), head(j.type + " Order", pct + "%"), track, ends, boxes(items));
     } else if (last) {
       bot.append(el("div", "agent-line"), head("Last Run \u00b7 " + last.type + " Order", last.completed ? "Completed" : "Stopped"),
-        boxes([["Volume", "$" + shortUsd(last.volume)], [last.type === "Limit" ? "Orders" : "Swaps", whole(last.orders)], ["Time", mins(last.minutes)]]));
+        boxes([["Volume", "$" + floored(last.volume)], ["Fees", cost(last.fees)], [last.type === "Limit" ? "Orders" : "Swaps", whole(last.orders)], ["Time", mins(last.minutes)]]));
     }
   }
 
