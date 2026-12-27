@@ -33,6 +33,7 @@ export type MakerJob = {
   /** When the job ended and the volume it reported then. */
   endedAt?: string;
   finalVolume?: number;
+  finalFees?: number;
   startedAt: string;
   milestones?: number;
   errors?: number;
@@ -221,6 +222,8 @@ export async function makerSummary(job: MakerJob): Promise<string> {
   const volume = await jobVolume(job.base, job.done);
   job.endedAt = new Date().toISOString();
   job.finalVolume = volume ?? undefined;
+  const fees = await jobFees(job.base);
+  job.finalFees = fees ?? undefined;
   await saveMakerJob(job).catch(() => undefined);
   let end: number | undefined;
   try { end = await usdtAvailable(); } catch { /* balance is optional */ }
@@ -231,7 +234,6 @@ export async function makerSummary(job: MakerJob): Promise<string> {
     `✅ Filled Orders: ${num(job.fills)}`,
     `⚠️ Canceled Orders: ${num(job.canceled ?? job.requotes)}`
   ];
-  const fees = await jobFees(job.base);
   lines.push(`💵 Fees: ${fees === null ? "—" : `$${num(fees)}`}`);
   lines.push(`⏳ Time: ${minsSince(job.startedAt)}m`);
   if (end !== undefined) lines.push(`💰 Balance: $${num(end)}`);
