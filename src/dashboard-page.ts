@@ -64,10 +64,6 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .tile .value{font-size:25px;font-weight:600;letter-spacing:-.04em;line-height:1;margin:0}
 .chev{width:28px;height:28px;margin-right:3px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;flex:none}.chev svg{width:16px;height:16px;display:block}
 
-.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
-.row span{color:var(--muted);font-weight:400}
-.row b{text-align:right;font-weight:500}
-.row:last-child{padding-bottom:0}
 .track{height:8px;background:#ececec;border-radius:99px;overflow:hidden;margin:14px 0 8px}
 .fill{height:100%;border-radius:99px;background:var(--pink)}
 .between{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12.5px;margin-bottom:14px}
@@ -104,16 +100,6 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .col.sel .bar{background:var(--pink)}
 .col.sel{color:var(--text);font-weight:500}
 .col:focus-visible{outline:2px solid var(--pink);border-radius:8px}
-.vip{display:flex;align-items:center;gap:20px;margin-bottom:16px}
-.ring{width:112px;height:112px;flex:none;border-radius:50%;display:grid;place-items:center;position:relative}
-.ring:before{content:"";position:absolute;inset:10px;border-radius:50%;background:var(--card)}
-.ring div{position:relative;text-align:center;font-weight:500;font-size:20px;line-height:1.15}
-.ring small{display:block;color:var(--muted);font-size:11px;font-weight:500}
-.vip p{color:var(--muted);font-size:13px}
-.vip strong{display:block;color:var(--pink);font-size:19px;font-weight:500;margin:3px 0 8px}
-.coin{display:flex;align-items:center;gap:12px}
-.coin i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:500;font-size:12px;background:#fff0f6;border:1px solid rgba(255,33,111,.2);color:var(--pink)}
-.coin em{font-style:normal;color:var(--text);font-weight:500}
 .skel{height:120px;background:linear-gradient(90deg,#fff 30%,#F7F7F7 50%,#fff 70%);background-size:200% 100%;animation:sh 1.3s linear infinite}
 @keyframes sh{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.skel{animation:none}}
@@ -128,7 +114,6 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 <script>
 const whole = n => Math.floor(Number(n) + 1e-6).toLocaleString("en-US");
 const money = n => "$" + whole(n);
-const qty = n => Math.abs(n) >= 100 ? whole(n) : Number(n).toLocaleString("en-US", { maximumFractionDigits: 6 });
 const compact = n => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 const shortUsd = n => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(n);
 const floored = n => { const unit = n >= 1e6 ? 1e5 : n >= 1e3 ? 100 : 0; return compact(unit ? Math.floor(n / unit) * unit : n); };
@@ -140,7 +125,6 @@ const card = (title, cls, pill, pillCls) => {
   if (pill) head.append(el("span", "pill " + (pillCls || ""), pill));
   s.append(head); document.getElementById("content").append(s); return s;
 };
-const row = (s, label, value) => { const r = el("div", "row"); r.append(el("span", "", label), el("b", "", value)); s.append(r); };
 const pctOf = (a, b) => b > 0 ? Math.min(100, a / b * 100) : 0;
 const missing = s => s.append(el("div", "sub", "Could not load this section."));
 let selected = null;
@@ -265,31 +249,6 @@ function render(d) {
     }
     chart.append(out, bars);
     show(d.daily.find(x => x.day === selected) || d.daily[d.daily.length - 1]);
-  }
-
-  const v = pane(card("VIP status", ""), "vip");
-  if (!d.vip) missing(v);
-  else {
-    const pct = d.vip.nextVolume ? pctOf(d.vip.volume, d.vip.nextVolume) : 100;
-    const box = el("div", "vip"), ring = el("div", "ring"), mid = el("div", "", "VIP " + d.vip.tier), side = el("div");
-    ring.style.background = "conic-gradient(#FF216F " + pct + "%, #e2e8f0 0)";
-    mid.append(el("small", "", Math.floor(pct) + "%")); ring.append(mid);
-    if (d.vip.nextVolume) side.append(el("p", "", "To VIP " + d.vip.nextTier), el("strong", "", money(Math.max(0, d.vip.nextVolume - d.vip.volume))), el("p", "", "more 30 day volume"));
-    else side.append(el("p", "", "Highest tier reached"));
-    box.append(ring, side); v.append(box);
-    row(v, "30 day volume", money(d.vip.volume));
-    if (d.vip.nextVolume) row(v, "Target", money(d.vip.nextVolume));
-    row(v, "Average portfolio", money(d.vip.portfolio));
-  }
-
-  const w = pane(card("Balances", ""), "balances");
-  if (!d.balances) missing(w);
-  else if (!d.balances.length) w.append(el("div", "sub", "No balances."));
-  else for (const x of d.balances) {
-    const r = el("div", "row"), coin = el("div", "coin");
-    coin.append(el("i", "", x.symbol.slice(0, 1)), el("em", "", x.symbol));
-    r.append(coin, el("b", "", qty(x.available) + (x.reserved > 0 ? " (+" + qty(x.reserved) + " reserved)" : "")));
-    w.append(r);
   }
 }
 
