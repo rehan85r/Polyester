@@ -76,7 +76,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .agent-pill{display:flex;align-items:center;gap:6px;flex:none;background:#2a2a32;color:#e4e4ea;border-radius:15px;padding:7px 12px;font-size:13px;font-weight:500}
 .agent-pill i{width:8px;height:8px;border-radius:50%;background:#F59E0B;display:block}
 .agent-pill.on i{background:#34d399}
-.run-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:#c9c9d0}
+.run-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;font-weight:500;color:#c9c9d0}
 .run-head em{font-size:14px;font-style:normal;font-weight:400;color:#FF216F}
 .run-track{height:10px;border-radius:99px;background:#2a2a32;overflow:hidden;margin-top:10px}
 .run-track div{height:100%;border-radius:99px;background:#FF216F}
