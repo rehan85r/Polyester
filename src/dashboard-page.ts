@@ -85,7 +85,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .run-boxes div{background:#1f1f27;border-radius:15px;padding:10px 4px;text-align:center}
 .run-boxes span{display:block;color:#8e8e98;font-size:12px}
 .run-boxes b{display:block;font-size:15px;font-weight:600;white-space:nowrap}
-.agent-line{height:1px;background:rgba(255,255,255,.12);margin:14px 0 14px}
+.agent-line{height:1px;background:rgba(255,255,255,.12);margin:14px 0 10px}
 .idle{display:flex;align-items:center;gap:12px;margin-bottom:16px;color:var(--muted)}
 .idle i{width:40px;height:40px;border-radius:6px;background:#F7F7F7;display:grid;place-items:center;font-style:normal}
 .idle i svg{width:18px;height:18px;display:block}
