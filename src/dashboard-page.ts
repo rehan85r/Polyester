@@ -201,7 +201,7 @@ function render(d) {
     const ico = el("img", "agent-ico");
     ico.src = "${AGENT_AVATAR}"; ico.alt = "";
     const copy = el("div", "agent-copy");
-    copy.append(el("h2", "", "Trading Agent"));
+    copy.append(el("h2", "", "Poly Agent"));
     if (j) copy.append(el("p", "", Math.floor(pctOf(j.done, j.target)) + "% \u2022 Complete"));
     const pill = el("div", j ? "agent-pill on" : "agent-pill");
     pill.append(el("i"), el("span", "", j ? "Running" : "Idle"));
