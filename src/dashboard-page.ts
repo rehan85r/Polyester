@@ -68,11 +68,11 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .fill{height:100%;border-radius:99px;background:var(--pink)}
 .between{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12.5px;margin-bottom:14px}
 .agent{background:#10131A;color:#fff;border:0;border-radius:28px;padding:16px 16px 18px}
-.agent-top{display:flex;align-items:center;gap:12px}
+.agent-top{display:flex;align-items:center;gap:10px}
 .agent-ico{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;background:#2a1020;color:#FF216F;box-shadow:inset 0 0 0 1.5px #FF216F}
 .agent-ico svg{width:22px;height:22px;display:block}
 .agent-copy{flex:1;min-width:0}
-.agent-copy h2{margin:0;color:#fff;font-size:16px;font-weight:600;letter-spacing:-.02em}
+.agent-copy h2{margin:0;color:#fff;font-size:15px;font-weight:600;letter-spacing:-.02em}
 .agent-copy p{margin-top:2px;color:#9b9ba4;font-size:13px;font-weight:400}
 .agent-pill{display:flex;align-items:center;gap:6px;flex:none;background:#2a2a32;color:#e4e4ea;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:500}
 .agent-pill i{width:8px;height:8px;border-radius:50%;background:#F59E0B;display:block}
