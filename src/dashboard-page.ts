@@ -131,6 +131,7 @@ const money = n => "$" + whole(n);
 const qty = n => Math.abs(n) >= 100 ? whole(n) : Number(n).toLocaleString("en-US", { maximumFractionDigits: 6 });
 const compact = n => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 const shortUsd = n => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(n);
+const floored = n => { const unit = n >= 1e6 ? 1e5 : n >= 1e3 ? 100 : 0; return compact(unit ? Math.floor(n / unit) * unit : n); };
 const dayName = s => new Date(s + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const card = (title, cls, pill, pillCls) => {
@@ -187,9 +188,9 @@ function render(d) {
     const tiles = el("div", "tiles wide");
     const specs = [
       ["pink", "Balance", d.balanceUsd == null ? "\u2014" : "$" + shortUsd(d.balanceUsd), '<svg style="width:25px;height:25px" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>'],
-      ["ink", "7D Volume", d.daily ? "$" + compact((v => v >= 1e6 ? Math.floor(v / 1e5) * 1e5 : v)(d.daily.reduce((sum, x) => sum + x.volume, 0))) : "\u2014", '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="6" y="20" width="6" height="10" rx="2" fill="#fff"/><rect x="15" y="14" width="6" height="16" rx="2" fill="#fff"/><rect x="24" y="7" width="6" height="23" rx="2" fill="#fff"/></svg>'],
-      ["blue", "Total Trades", whole(acc.lifetime.trades), '<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="14" cy="18" r="8" fill="rgba(255,255,255,.4)"/><circle cx="22" cy="18" r="8" fill="rgba(255,255,255,.88)"/></svg>'],
-      ["green", "Total Fees", money(acc.lifetime.fees), '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="9" y="6" width="18" height="24" rx="4" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="1.6"/><path d="M13 14h10M13 19h10M13 24h6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>']
+      ["ink", "7D Volume", d.daily ? "$" + floored(d.daily.reduce((sum, x) => sum + x.volume, 0)) : "\u2014", '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="6" y="20" width="6" height="10" rx="2" fill="#fff"/><rect x="15" y="14" width="6" height="16" rx="2" fill="#fff"/><rect x="24" y="7" width="6" height="23" rx="2" fill="#fff"/></svg>'],
+      ["blue", "Total Trades", floored(acc.lifetime.trades), '<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="14" cy="18" r="8" fill="rgba(255,255,255,.4)"/><circle cx="22" cy="18" r="8" fill="rgba(255,255,255,.88)"/></svg>'],
+      ["green", "Total Fees", "$" + floored(acc.lifetime.fees), '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="9" y="6" width="18" height="24" rx="4" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="1.6"/><path d="M13 14h10M13 19h10M13 24h6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>']
     ];
     for (const spec of specs) {
       const t = el("section", "tile " + spec[0]);
