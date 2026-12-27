@@ -51,7 +51,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .pctpill .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:16px}
 .leftpill{flex:1;display:flex;align-items:center;justify-content:space-between;gap:12px;height:36px;border-radius:15px;background:rgba(255,255,255,.04);color:#fff;border:1px solid rgba(255,255,255,.12);font-size:13px;font-weight:600;padding:0 19px;white-space:nowrap}.leftpill span:last-child{color:#fff}.vt{position:relative;flex:1;height:8px;border-radius:99px;background:#2c2d34}.vtfill{position:absolute;left:0;top:0;height:8px;width:0;border-radius:99px;background:linear-gradient(90deg,#F43F5E,#FB7185 55%,#FBBF5C)}.vthead{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);background:#FDA4AF;border:2.5px solid #0f1016;box-shadow:0 0 14px 2px rgba(244,63,94,.55);box-sizing:border-box}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.tile{min-height:120px;padding:15px 14px 20px 15px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;border:0;border-radius:20px}
+.tile{min-height:120px;padding:15px 12px 15px 15px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;border:0;border-radius:20px}
 .tile.pink{background:#FF216F}
 .tile.ink{background:#059669}
 .tile.blue{background:#2457E6}
