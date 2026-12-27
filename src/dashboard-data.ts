@@ -28,11 +28,10 @@ async function daily() {
 }
 
 async function vip() {
-  const r = await polyesterConnectRpc<{ tier?: number; settledVolume30dUsd?: string; averageAop30dUsd?: string; nextTierThresholds?: { tier?: number; volumeThresholdUsd?: string } }>("vip.v1.VIPService/GetVIPStatus", {});
+  const r = await polyesterConnectRpc<{ tier?: number; settledVolume30dUsd?: string; nextTierThresholds?: { tier?: number; volumeThresholdUsd?: string } }>("vip.v1.VIPService/GetVIPStatus", {});
   return {
     tier: Number(r.tier ?? 0),
     volume: Number(r.settledVolume30dUsd ?? 0),
-    portfolio: Number(r.averageAop30dUsd ?? 0),
     nextTier: r.nextTierThresholds?.tier,
     nextVolume: Number(r.nextTierThresholds?.volumeThresholdUsd ?? 0)
   };
@@ -79,5 +78,5 @@ export async function dashboardData() {
   const safe = <T>(p: Promise<T>): Promise<T | null> => p.catch((error) => { console.error(error); return null; });
   const [b, a, d, v, w] = await Promise.all([safe(bot()), safe(account()), safe(daily()), safe(vip()), safe(balances())]);
   const total = w ? await safe(totalUsd(w)) : null;
-  return { updatedAt: new Date().toISOString(), bot: b, account: a, daily: d, vip: v, balances: w, balanceUsd: total };
+  return { updatedAt: new Date().toISOString(), bot: b, account: a, daily: d, vip: v, balanceUsd: total };
 }
