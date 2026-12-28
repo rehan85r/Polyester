@@ -70,7 +70,7 @@ async function bot() {
   if (!runs.length) return { job: null };
   const { type, job, counted, orders } = runs[0];
   const minutes = job.endedAt ? Math.max(1, Math.round((Date.parse(job.endedAt) - Date.parse(job.startedAt)) / 60000)) : null;
-  return { job: null, last: { type, orders, minutes, completed: job.note === "target reached", volume: job.finalVolume ?? counted, fees: job.finalFees ?? null } };
+  return { job: null, last: { type, orders, minutes, completed: job.note === "target reached", volume: job.finalVolume ?? counted, fees: job.finalFees ?? null, ended: job.endedAt ?? null } };
 }
 
 /** Everything the dashboard shows. A section that fails is null so the rest still loads. Read-only. */

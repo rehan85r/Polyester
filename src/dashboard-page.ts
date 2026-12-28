@@ -85,6 +85,7 @@ h2{font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--text);margin
 .run-boxes div{background:#1f1f27;border-radius:15px;padding:10px 4px;text-align:center}
 .run-boxes span{display:block;color:#8e8e98;font-size:12px}
 .run-boxes b{display:block;font-size:15px;font-weight:600;white-space:nowrap}
+.run-head em.ago{color:#c9c9d0}
 .agent-line{height:1px;background:rgba(255,255,255,.12);margin:14px 0 10px}
 .idle{display:flex;align-items:center;gap:12px;margin-bottom:16px;color:var(--muted)}
 .idle i{width:40px;height:40px;border-radius:6px;background:#F7F7F7;display:grid;place-items:center;font-style:normal}
@@ -209,7 +210,8 @@ function render(d) {
     pill.append(el("i"), el("span", "", j ? "Running" : "Idle"));
     top.append(ico, copy, pill);
     bot.append(top);
-    const head = (label, value) => { const h = el("div", "run-head"); h.append(el("span", "", label), el("em", "", value)); return h; };
+    const head = (label, value, cls) => { const h = el("div", "run-head"); h.append(el("span", "", label), el("em", cls || "", value)); return h; };
+    const ago = at => { if (!at) return ""; const m = Math.max(0, Math.floor((Date.now() - new Date(at)) / 60000)); return m < 1 ? "Just now" : m < 60 ? m + "m Ago" : m < 1440 ? Math.floor(m / 60) + "h Ago" : Math.floor(m / 1440) + "d Ago"; };
     const boxes = items => {
       const grid = el("div", "run-boxes");
       for (const [label, value] of items) { const box = el("div"); box.append(el("span", "", label), el("b", "", value)); grid.append(box); }
@@ -228,7 +230,7 @@ function render(d) {
       items.push(["Time", mins(Math.max(1, (Date.now() - new Date(j.startedAt)) / 60000))]);
       bot.append(el("div", "agent-line"), head(j.type + " Order", pct + "%"), track, ends, boxes(items));
     } else if (last) {
-      bot.append(el("div", "agent-line"), head("Last Run \u00b7 " + (last.completed ? "Completed" : "Stopped"), ""),
+      bot.append(el("div", "agent-line"), head("Last Run \u00b7 " + (last.completed ? "Completed" : "Stopped"), ago(last.ended), "ago"),
         boxes([["Volume", "$" + (last.volume >= 1e6 ? floored(last.volume) : compact(Math.floor(last.volume >= 1e3 ? last.volume / 1e3 : last.volume) * (last.volume >= 1e3 ? 1e3 : 1)))], ["Fees", cost(last.fees)], [last.type === "Limit" ? "Orders" : "Swaps", whole(last.orders)], ["Time", mins(last.minutes)]]));
     }
   }
