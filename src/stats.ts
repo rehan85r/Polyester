@@ -46,4 +46,23 @@ export async function jobFees(base: Baseline | undefined): Promise<number | null
   return stats ? Math.max(0, stats.fees - base.fees) : null;
 }
 
+/** A job trades a little past its target, so the volume Polyester reports does not end up just under it. */
+export const aim = (target: number) => target * 1.01;
+
+/**
+ * Polyester counts the newest trades with a delay. Read the job volume again until it has caught up
+ * with the bot's own count (or about 30 seconds pass). `late` means it is still behind.
+ */
+export async function settledVolume(base: Baseline | undefined, counted: number): Promise<{ volume: number | null; late: boolean }> {
+  const behind = (v: number | null) => v === null || v < counted * 0.995;
+  let volume = await jobVolume(base, counted);
+  for (let i = 0; i < 10 && behind(volume); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    volume = await jobVolume(base, counted);
+  }
+  return { volume, late: behind(volume) };
+}
+
+export const LATE_NOTE = "ℹ️ Polyester is still counting the last trades. Send /update in a minute.";
+
 export const shown = (value: number | null) => (value === null ? "—" : num(value));

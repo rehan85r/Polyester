@@ -1,6 +1,6 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
 import { num, qty } from "./format.js";
-import { jobFees, jobVolume, shown, type Baseline } from "./stats.js";
+import { aim, jobFees, jobVolume, LATE_NOTE, settledVolume, shown, type Baseline } from "./stats.js";
 
 /** SOL/USDT round-trip volume trader. State lives in an Upstash/Vercel KV store so a job survives across serverless invocations. */
 const E18 = 10n ** 18n;
@@ -174,7 +174,7 @@ const MAX_BUY_IMPACT_BPS = 15;
 const elapsed = (job: Job) => `${Math.max(1, Math.round((Date.now() - new Date(job.startedAt).getTime()) / 60000))}m`;
 
 export async function jobSummary(job: Job): Promise<string> {
-  const volume = await jobVolume(job.base, job.doneVolume);
+  const { volume, late } = await settledVolume(job.base, job.doneVolume);
   job.endedAt = new Date().toISOString();
   job.finalVolume = volume ?? undefined;
   const fees = await jobFees(job.base);
@@ -188,6 +188,7 @@ export async function jobSummary(job: Job): Promise<string> {
     `⏳ Time: ${elapsed(job)}`
   ];
   lines.push(`💵 Fees: ${fees === null ? "—" : `$${num(fees)}`}`);
+  if (late) lines.push(LATE_NOTE);
   if (!job.holding) {
     try {
       lines.push(`💰 Balance: $${num(toNumber(await balanceOf("USDT")))}`);
@@ -245,12 +246,13 @@ export async function runChunk(deadlineMs: number, notify: (text: string) => Pro
     job = current;
     if (!job.active) break;
 
-    if (job.doneVolume >= job.targetVolume && !job.holding) {
+    if (job.doneVolume >= aim(job.targetVolume) && !job.holding) {
       job.active = false;
       job.note = "target reached";
       await persistJob(job);
-      await notify(`✅ Completed: Volume ${shown(await jobVolume(job.base, job.doneVolume))}`);
-      await notify(await jobSummary(job));
+      const summary = await jobSummary(job);
+      await notify(`✅ Completed: Volume ${shown(job.finalVolume ?? null)}`);
+      await notify(summary);
       return job;
     }
 

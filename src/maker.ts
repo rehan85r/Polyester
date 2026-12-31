@@ -1,7 +1,7 @@
 import { getPolyesterBalances, polyesterConnectRpc } from "./polyester-auth.js";
 import { num } from "./format.js";
 import { kv } from "./trader.js";
-import { baseline, jobFees, jobVolume, shown, type Baseline } from "./stats.js";
+import { aim, baseline, jobFees, jobVolume, LATE_NOTE, settledVolume, shown, type Baseline } from "./stats.js";
 
 /**
  * Maker-mode volume trader: quotes post-only limit orders at the best bid/ask (so fills pay the lower maker fee),
@@ -219,7 +219,7 @@ async function usdtAvailable(): Promise<number> {
 export async function makerSummary(job: MakerJob): Promise<string> {
   const holding = BigInt(job.holdScaled) > 0n;
   const completed = job.note === "target reached";
-  const volume = await jobVolume(job.base, job.done);
+  const { volume, late } = await settledVolume(job.base, job.done);
   job.endedAt = new Date().toISOString();
   job.finalVolume = volume ?? undefined;
   const fees = await jobFees(job.base);
@@ -237,6 +237,7 @@ export async function makerSummary(job: MakerJob): Promise<string> {
   lines.push(`💵 Fees: ${fees === null ? "—" : `$${num(fees)}`}`);
   lines.push(`⏳ Time: ${minsSince(job.startedAt)}m`);
   if (end !== undefined) lines.push(`💰 Balance: $${num(end)}`);
+  if (late) lines.push(LATE_NOTE);
   if (holding) lines.push("Still holding some token (check /balance).");
   // Error stops carry their reason inside the same message.
   if (!completed && job.note && job.note !== "stopped by user") lines.push(`⚠️ ${job.note}`);
@@ -327,7 +328,7 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
 
   let seq = 0;
   while (job.active && Date.now() < deadlineMs - 12_000) {
-    const finishing = job.done >= job.target;
+    const finishing = job.done >= aim(job.target);
     if (finishing && BigInt(job.holdScaled) <= 0n) break;
     const fresh = await loadMakerJob();
     if (!fresh?.active) { job.active = false; break; }
@@ -429,7 +430,7 @@ export async function runMakerChunk(deadlineMs: number, notify: (text: string) =
     await persist(job);
   }
 
-  const done = job.done >= job.target && BigInt(job.holdScaled) <= 0n;
+  const done = job.done >= aim(job.target) && BigInt(job.holdScaled) <= 0n;
   if (done && job.active) {
     job.active = false;
     job.note = "target reached";
